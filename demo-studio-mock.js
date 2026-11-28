@@ -450,7 +450,7 @@
     builtinProxySeq: 7,
     builtinProxySourceSeq: 2,
     builtinProxies: [
-      { id: 1, kind: 'residential_gateway', label: 'Smartproxy US Sticky 住宅网关', scheme: 'http', host: 'gate.demo-residential.example', port: 10001, masked_url: 'http://***@gate.demo-residential.example:10001', has_auth: true, preset: 'smartproxy', session_template: '{user}-country-{country}-session-{session}', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.42', residential: true, score: 98, grade: 'S', latency_ms: 142, last_checked_at: Math.floor(Date.now() / 1000) - 240, last_error: '' },
+      { id: 1, kind: 'residential_gateway', label: 'ProxyLane US Sticky 住宅网关', scheme: 'http', host: 'us.gw.proxylane.dev', port: 10000, masked_url: 'http://***@us.gw.proxylane.dev:10000', has_auth: true, preset: 'proxylane', session_template: '{user}_c_{country}_s_{session}', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.42', residential: true, score: 100, grade: 'S', latency_ms: 142, last_checked_at: Math.floor(Date.now() / 1000) - 240, last_error: '' },
       { id: 2, kind: 'static', label: 'us-west-res-01.example:8080', scheme: 'http', host: 'us-west-res-01.example', port: 8080, masked_url: 'http://***@us-west-res-01.example:8080', has_auth: true, preset: '', session_template: '', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.88', residential: true, score: 96, grade: 'S', latency_ms: 186, last_checked_at: Math.floor(Date.now() / 1000) - 360, last_error: '' },
       { id: 3, kind: 'static', label: 'ca-tor-isp-02.example:8080', scheme: 'http', host: 'ca-tor-isp-02.example', port: 8080, masked_url: 'http://***@ca-tor-isp-02.example:8080', has_auth: true, preset: '', session_template: '', country: 'CA', enabled: true, available: true, browser_compatible: true, exit_ip: '203.0.113.19', residential: true, score: 95, grade: 'S', latency_ms: 214, last_checked_at: Math.floor(Date.now() / 1000) - 410, last_error: '' },
       { id: 4, kind: 'static', label: 'uk-lon-03.example:1080', scheme: 'socks5', host: 'uk-lon-03.example', port: 1080, masked_url: 'socks5://uk-lon-03.example:1080', has_auth: false, preset: '', session_template: '', country: 'GB', enabled: true, available: true, browser_compatible: true, exit_ip: '203.0.113.74', residential: false, score: 84, grade: 'A', latency_ms: 268, last_checked_at: Math.floor(Date.now() / 1000) - 520, last_error: '' },
@@ -2115,13 +2115,46 @@
       };
     };
     const RES_PRESETS = [
-      { id: 'smartproxy', label: 'Smartproxy / Decodo', template: '{user}-country-{country}-session-{session}', hint: 'Sticky Session 住宅网关' },
-      { id: 'iproyal', label: 'IPRoyal Residential', template: '{user}_country-{country}_session-{session}', hint: '按地区与会话粘性出口' },
-      { id: 'oxylabs', label: 'Oxylabs', template: 'customer-{user}-cc-{country}-sessid-{session}', hint: '企业级住宅出口模板' },
-      { id: 'brightdata', label: 'Bright Data', template: '{user}-country-{country}-session-{session}', hint: 'Zone 会话粘性模板' },
-      { id: 'custom', label: '自定义模板', template: '{user}-session-{session}', hint: '自由拼接会话占位符' },
+      { id: 'proxylane', label: 'ProxyLane（推荐）', template: '{user}_c_{country}_s_{session}', placeholder: 'http://api_user:password@us.gw.proxylane.dev:10000', hint: '支持 us / eu / asia.gw.proxylane.dev:10000（HTTP 浏览器与协议全兼容），流量永不过期', url: 'https://proxylane.dev/go/registerhub-app', url_label: '前往 ProxyLane 官网' },
+      { id: 'smartproxy', label: 'Smartproxy / Decodo', template: '{user}-country-{country}-session-{session}', placeholder: 'http://base_user:password@gate.smartproxy.com:7000', hint: '用户名格式：user-country-us-session-xxxx' },
+      { id: 'iproyal', label: 'IPRoyal', template: '{user}_country-{country}_session-{session}', placeholder: 'http://base_user:password@geo.iproyal.com:12321', hint: '用户名格式：user_country-us_session-xxxx' },
+      { id: 'oxylabs', label: 'Oxylabs', template: 'customer-{user}-cc-{country}-sessid-{session}', placeholder: 'http://base_user:password@pr.oxylabs.io:7777', hint: '用户名格式：customer-user-cc-us-sessid-xxxx' },
+      { id: 'brightdata', label: 'Bright Data', template: '{user}-country-{country}-session-{session}', placeholder: 'http://brd-customer-xxx-zone-residential:password@brd.superproxy.io:33335', hint: '用户名格式：brd-customer-xxx-zone-residential-country-us-session-xxxx' },
+      { id: 'custom', label: '自定义模板（含 {session} 占位符）', template: '{user}-session-{session}', placeholder: 'http://base_user:password@gateway.example.com:8000', hint: '支持 {user}、{country}、{session} 占位符' },
     ];
+    const parseDemoProxyLine = (rawLine, defaultScheme = 'http') => {
+      const s = String(rawLine || '').trim();
+      let scheme = String(defaultScheme || 'http').toLowerCase();
+      let rest = s;
+      const mScheme = rest.match(/^([a-z0-9]+):\/\//i);
+      if (mScheme) {
+        scheme = mScheme[1].toLowerCase();
+        rest = rest.slice(mScheme[0].length);
+      }
+      rest = rest.split(/[/?#]/)[0];
+      let hasAuth = false;
+      let hostPort = rest;
+      if (rest.includes('@')) {
+        hasAuth = true;
+        hostPort = rest.slice(rest.lastIndexOf('@') + 1);
+      } else {
+        const parts = rest.split(':');
+        if (parts.length >= 4 && /^\d+$/.test(parts[1])) {
+          hasAuth = true;
+          hostPort = `${parts[0]}:${parts[1]}`;
+        }
+      }
+      const hpIdx = hostPort.lastIndexOf(':');
+      const host = (hpIdx > 0 ? hostPort.slice(0, hpIdx) : hostPort).trim() || 'gateway.example';
+      const port = hpIdx > 0 ? Number(hostPort.slice(hpIdx + 1)) || 8080 : (scheme.startsWith('socks5') ? 1080 : 8080);
+      const browserCompatible = !(scheme.startsWith('socks5') && hasAuth);
+      const maskedUrl = `${scheme}://${hasAuth ? '***@' : ''}${host}:${port}`;
+      return { scheme, host, port, hasAuth, browserCompatible, maskedUrl };
+    };
     const DEMO_KERNEL = { running: false, binary_exists: false, binary_label: '社区版不含订阅内核', pid: 0, subscription_count: 0, node_count: 0, available_nodes: 0, started_at: 0, last_error: '' };
+    if (method === 'GET' && path === '/api/proxies/builtin/presets') {
+      return jsonResponse({ presets: RES_PRESETS });
+    }
     if (method === 'GET' && path === '/api/proxies/builtin/entries') {
       return jsonResponse({ items: state.builtinProxies, sources: state.builtinProxySources, stats: calcProxyStats(), presets: RES_PRESETS, kernel: DEMO_KERNEL });
     }
@@ -2133,30 +2166,38 @@
       const lines = String(body?.text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
       let imported = 0;
       for (const line of lines) {
-        const clean = line.replace(/^[a-z0-9]+:\/\//i, '');
-        const hostPort = clean.includes('@') ? clean.split('@').pop() : clean;
-        const [h, p] = String(hostPort || 'proxy.example:8080').split(':');
+        const parsed = parseDemoProxyLine(line, scheme);
         state.builtinProxies.unshift({
-          id: state.builtinProxySeq++, kind: 'static', label: `${h}:${p || 8080}`, scheme, host: h || 'proxy.example', port: Number(p) || 8080,
-          masked_url: `${scheme}://***@${h}:${p || 8080}`, has_auth: line.includes('@') || line.split(':').length >= 4,
-          preset: '', session_template: '', country: 'US', enabled: true, available: false, browser_compatible: true,
+          id: state.builtinProxySeq++, kind: 'static', label: `${parsed.host}:${parsed.port}`, scheme: parsed.scheme, host: parsed.host, port: parsed.port,
+          masked_url: parsed.maskedUrl, has_auth: parsed.hasAuth,
+          preset: '', session_template: '', country: 'US', enabled: true, available: false, browser_compatible: parsed.browserCompatible,
           exit_ip: '', residential: false, score: 0, grade: '', latency_ms: 0, last_checked_at: 0, last_error: '',
         });
         imported += 1;
       }
-      return jsonResponse({ imported, updated: 0, skipped: 0, errors: [], stats: calcProxyStats() });
+      return jsonResponse({ added: imported, imported, updated: 0, skipped: 0, error_count: 0, errors: [], stats: calcProxyStats() });
     }
     if (method === 'POST' && path === '/api/proxies/builtin/gateway') {
-      const gwUrl = String(body?.gateway_url || 'http://user:pass@gate.example:10001');
-      const label = String(body?.label || '').trim() || `${body?.preset || 'smartproxy'} 住宅网关`;
-      state.builtinProxies.unshift({
-        id: state.builtinProxySeq++, kind: 'residential_gateway', label, scheme: 'http', host: 'gate.example', port: 10001,
-        masked_url: gwUrl.replace(/:\/\/[^@]+@/, '://***@'), has_auth: true, preset: body?.preset || 'smartproxy',
-        session_template: body?.session_template || '', country: String(body?.country || 'US').toUpperCase(),
-        enabled: true, available: true, browser_compatible: true, exit_ip: `198.51.100.${randInt(10, 240)}`, residential: true,
-        score: 97, grade: 'S', latency_ms: randInt(110, 220), last_checked_at: Math.floor(Date.now() / 1000), last_error: '',
-      });
-      return jsonResponse({ ok: true, stats: calcProxyStats() });
+      const gwUrl = String(body?.gateway_url || 'http://api_user:pass@us.gw.proxylane.dev:10000');
+      const presetId = String(body?.preset || 'proxylane');
+      const presetMeta = RES_PRESETS.find((p) => p.id === presetId) || RES_PRESETS[0];
+      const tpl = String(body?.session_template || presetMeta.template || '').trim();
+      if (!tpl.includes('{session}')) {
+        return jsonResponse({ error: '住宅代理用户名模板必须包含 {session} 占位符' }, 400);
+      }
+      const parsed = parseDemoProxyLine(gwUrl, 'http');
+      const cc = String(body?.country || 'US').trim().toUpperCase() || 'US';
+      const cleanPresetLabel = String(presetMeta.label || presetId).replace(/[（(]推荐[）)]/g, '').trim();
+      const label = String(body?.label || '').trim() || `${cleanPresetLabel} (${cc})`;
+      const entry = {
+        id: state.builtinProxySeq++, kind: 'residential_gateway', label, scheme: parsed.scheme, host: parsed.host, port: parsed.port,
+        masked_url: parsed.maskedUrl, has_auth: parsed.hasAuth, preset: presetId,
+        session_template: tpl, country: cc,
+        enabled: true, available: true, browser_compatible: parsed.browserCompatible, exit_ip: `198.51.100.${randInt(10, 240)}`, residential: true,
+        score: 100, grade: 'S', latency_ms: randInt(110, 220), last_checked_at: Math.floor(Date.now() / 1000), last_error: '',
+      };
+      state.builtinProxies.unshift(entry);
+      return jsonResponse({ ok: true, entry, stats: calcProxyStats() });
     }
     if (method === 'POST' && path === '/api/proxies/builtin/probe') {
       const reqIds = Array.isArray(body?.ids) && body.ids.length ? new Set(body.ids.map(Number)) : null;
@@ -2175,7 +2216,7 @@
         p.last_error = '';
         return { id: p.id, ok: true, available: true, exit_ip: p.exit_ip, score: p.score, grade: p.grade, latency_ms: p.latency_ms };
       });
-      return jsonResponse({ checked: results.length, ok: results.length, failed: 0, results, stats: calcProxyStats() });
+      return jsonResponse({ checked: results.length, ok_count: results.length, ok: results.length, failed: 0, results, stats: calcProxyStats() });
     }
     if (method === 'POST' && path === '/api/proxies/builtin/toggle') {
       const ids = new Set((body?.ids || []).map(Number));
