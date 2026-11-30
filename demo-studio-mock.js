@@ -407,7 +407,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.3.1',
+      version: '1.3.2',
       features: {
         fleet: true,
         materials: false,
