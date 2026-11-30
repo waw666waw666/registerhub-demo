@@ -9,6 +9,30 @@
   const ORIGINAL_FETCH = window.fetch ? window.fetch.bind(window) : null;
   const ORIGINAL_EVENTSOURCE = window.EventSource;
 
+  function isEn() {
+    try {
+      const ds =
+        typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset
+          ? document.documentElement.dataset.lang
+          : '';
+      if (ds === 'en') return true;
+      if (ds === 'zh') return false;
+      const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('ar_studio_lang_v1') : '';
+      if (stored === 'en') return true;
+      if (stored === 'zh') return false;
+      const nav =
+        (typeof navigator !== 'undefined' &&
+          ((Array.isArray(navigator.languages) && navigator.languages[0]) || navigator.language)) ||
+        'zh-CN';
+      return !/^zh\b/i.test(String(nav));
+    } catch {
+      return false;
+    }
+  }
+  function L(zh, en) {
+    return isEn() ? en : zh;
+  }
+
   const pad2 = (n) => String(n).padStart(2, '0');
   const nowTime = () => {
     const d = new Date();
@@ -140,7 +164,7 @@
   }
   function computeTotp(secret) {
     const clean = String(secret || '').toUpperCase().replace(/[\s=-]+/g, '');
-    if (!clean || !/^[A-Z2-7]+$/.test(clean)) return { error: '无效的 Base32 密钥' };
+    if (!clean || !/^[A-Z2-7]+$/.test(clean)) return { error: L('无效的 Base32 密钥', 'Invalid Base32 secret') };
     const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
     let bits = 0, val = 0;
     const bytes = [];
@@ -299,9 +323,9 @@
   // ==================== Real Client-Side HAR Parser ====================
   function parseHarClient(harText, siteName = '') {
     let raw;
-    try { raw = JSON.parse(harText); } catch (e) { return { error: `HAR JSON 解析失败: ${e.message}` }; }
+    try { raw = JSON.parse(harText); } catch (e) { return { error: L(`HAR JSON 解析失败: ${e.message}`, `Failed to parse HAR JSON: ${e.message}`) }; }
     const entries = raw?.log?.entries;
-    if (!Array.isArray(entries)) return { error: 'HAR 格式非法：缺少 log.entries 数组' };
+    if (!Array.isArray(entries)) return { error: L('HAR 格式非法：缺少 log.entries 数组', 'Invalid HAR format: missing log.entries array') };
     const staticExts = ['.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.woff', '.woff2', '.ico', '.map'];
     const sigRules = [
       ['Turnstile', ['turnstile', 'challenges.cloudflare.com']],
@@ -360,7 +384,7 @@
       '',
       '    def run_protocol(self, identity: Dict[str, Any]) -> bool:',
       '        sess = requests.Session()',
-      ...(stepLines.length ? stepLines : ['        # 补充目标注册 API 端点']),
+      ...(stepLines.length ? stepLines : [L('        # 补充目标注册 API 端点', '        # Add target registration API endpoints')]),
       '        return True',
     ].join('\n');
     return {
@@ -379,22 +403,85 @@
   const rawAdapters = Array.isArray(window.__RH_DEMO_ADAPTERS__) ? window.__RH_DEMO_ADAPTERS__ : [];
   const rawGeometry = window.__RH_DEMO_GEOMETRY__ || { screen_resolution: '1920x1080', work_area: { left: 0, top: 0, width: 1536, height: 864 } };
 
-  const snapTurnstile = makeSnapshotSvg({
-    title: 'Cloudflare Turnstile Challenge Timeout',
-    url: 'https://portal.nova-api.example.com/signup',
-    badge: '人机验证',
-    badgeColor: '#38bdf8',
-    detail: 'Turnstile iframe token 未在 25s 内返回，自动归档现场黑匣子快照。',
-    selector: 'iframe[src*="challenges.cloudflare.com"] · state=waiting',
-  });
-  const snap429 = makeSnapshotSvg({
-    title: 'Upstream Rate Limit (HTTP 429)',
-    url: 'https://console.acmespeech.example.com/api/v1/signup',
-    badge: '频控重试',
-    badgeColor: '#fbbf24',
-    detail: '出口 IP 触发频控阈值（Retry-After: 60s），建议切换干净住宅出口。',
-    selector: 'POST /api/v1/signup -> 429 Too Many Requests',
-  });
+  function getSnapTurnstile() {
+    return makeSnapshotSvg({
+      title: 'Cloudflare Turnstile Challenge Timeout',
+      url: 'https://portal.nova-api.example.com/signup',
+      badge: L('人机验证', 'Challenge'),
+      badgeColor: '#38bdf8',
+      detail: L(
+        'Turnstile iframe token 未在 25s 内返回，自动归档现场黑匣子快照。',
+        'Turnstile iframe token did not return within 25s; blackbox snapshot archived automatically.'
+      ),
+      selector: 'iframe[src*="challenges.cloudflare.com"] · state=waiting',
+    });
+  }
+  function getSnap429() {
+    return makeSnapshotSvg({
+      title: 'Upstream Rate Limit (HTTP 429)',
+      url: 'https://console.acmespeech.example.com/api/v1/signup',
+      badge: L('频控重试', 'Rate Limit'),
+      badgeColor: '#fbbf24',
+      detail: L(
+        '出口 IP 触发频控阈值（Retry-After: 60s），建议切换干净住宅出口。',
+        'Exit IP hit upstream rate limit (Retry-After: 60s); switch to a clean residential exit.'
+      ),
+      selector: 'POST /api/v1/signup -> 429 Too Many Requests',
+    });
+  }
+
+  const GEO_TEXT_EN = {
+    'Win11 1920x1080 @ 125% DPI (逻辑工作区 1536x864) 全家桶对称精修标定：1全屏 / 2左右 / 4双形态 / 6双形态':
+      'Win11 1920x1080 @ 125% DPI (Logical 1536x864) Symmetric Calibration: 1-Full / 2-Split / 4-Dual / 6-Dual',
+    '1并发：全屏满屏': '1x Concurrency: Fullscreen',
+    '2并发：左右两侧全高贴边 (Win11 Snap 对称精修)': '2x Concurrency: Left & Right Full-Height Split (Win11 Snap)',
+    '4并发形式一：严丝合缝贴满四边 (0缝隙0重叠)': '4x Edge 2x2: Seamless Four-Quadrant Grid (Zero Gap / Overlap)',
+    '4并发形式二：四周对称留白居中紧凑微叠 (鼠标行程短)': '4x Centered Compact: Symmetric Margins & Short Pointer Travel',
+    '6并发形式一：严丝合缝贴满六宫格 (0缝隙0重叠)': '6x Edge 3x2: Seamless Six-Tile Grid (Zero Gap / Overlap)',
+    '6并发形式二：左右镜像对称八字阶梯展翼 (660x480大视野、0切边、状态栏全裸露)':
+      '6x Wing Cascade: Mirrored Diagonal Wings (660x480 Viewport, Zero Clipping)',
+    '单窗口 (全屏)': 'Single (Full)',
+    '左窗口 (#1)': 'Left (#1)',
+    '右窗口 (#2)': 'Right (#2)',
+    '左上 (#1)': 'Top-Left (#1)',
+    '右上 (#2)': 'Top-Right (#2)',
+    '左下 (#3)': 'Bottom-Left (#3)',
+    '右下 (#4)': 'Bottom-Right (#4)',
+    '上左 (#1)': 'Top-Left (#1)',
+    '上中 (#2)': 'Top-Center (#2)',
+    '上右 (#3)': 'Top-Right (#3)',
+    '下左 (#4)': 'Bottom-Left (#4)',
+    '下中 (#5)': 'Bottom-Center (#5)',
+    '下右 (#6)': 'Bottom-Right (#6)',
+    '左翼上 (#1)': 'Left Wing Top (#1)',
+    '右翼上 (#2)': 'Right Wing Top (#2)',
+    '左翼中 (#3)': 'Left Wing Mid (#3)',
+    '右翼中 (#4)': 'Right Wing Mid (#4)',
+    '左翼下 (#5)': 'Left Wing Bottom (#5)',
+    '右翼下 (#6)': 'Right Wing Bottom (#6)',
+  };
+
+  function viewGeometry(geo) {
+    if (!geo || !isEn()) return geo;
+    const mapStr = (s) => (typeof s === 'string' && GEO_TEXT_EN[s] ? GEO_TEXT_EN[s] : s);
+    const mapSlots = (slots) => (Array.isArray(slots) ? slots.map((sl) => ({ ...sl, name: mapStr(sl.name) })) : slots);
+    const mapBlock = (blk) => (blk && typeof blk === 'object' ? { ...blk, description: mapStr(blk.description), slots: mapSlots(blk.slots) } : blk);
+    const mapGroup = (grp) => {
+      if (!grp || typeof grp !== 'object') return grp;
+      const out = {};
+      for (const [k, v] of Object.entries(grp)) out[k] = mapBlock(v);
+      return out;
+    };
+    return {
+      ...geo,
+      description: mapStr(geo.description),
+      single_concurrency: mapBlock(geo.single_concurrency),
+      dual_concurrency: mapBlock(geo.dual_concurrency),
+      quad_presets: mapGroup(geo.quad_presets),
+      hex_presets: mapGroup(geo.hex_presets),
+      slots: mapSlots(geo.slots),
+    };
+  }
 
   const trendSeed = [
     [4, 1], [6, 1], [5, 0], [8, 2], [7, 1], [9, 1], [6, 0],
@@ -407,7 +494,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.3.2',
+      version: '1.4.0',
       features: {
         fleet: true,
         materials: false,
@@ -450,20 +537,47 @@
     builtinProxySeq: 7,
     builtinProxySourceSeq: 2,
     builtinProxies: [
-      { id: 1, kind: 'residential_gateway', label: 'ProxyLane US Sticky 住宅网关', scheme: 'http', host: 'us.gw.proxylane.dev', port: 10000, masked_url: 'http://***@us.gw.proxylane.dev:10000', has_auth: true, preset: 'proxylane', session_template: '{user}_c_{country}_s_{session}', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.42', residential: true, score: 100, grade: 'S', latency_ms: 142, last_checked_at: Math.floor(Date.now() / 1000) - 240, last_error: '' },
+      { id: 1, kind: 'residential_gateway', label: 'ProxyLane US Sticky 住宅网关', _i18n_label: ['ProxyLane US Sticky 住宅网关', 'ProxyLane US Sticky Residential Gateway'], scheme: 'http', host: 'us.gw.proxylane.dev', port: 10000, masked_url: 'http://***@us.gw.proxylane.dev:10000', has_auth: true, preset: 'proxylane', session_template: '{user}_c_{country}_s_{session}', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.42', residential: true, score: 100, grade: 'S', latency_ms: 142, last_checked_at: Math.floor(Date.now() / 1000) - 240, last_error: '' },
       { id: 2, kind: 'static', label: 'us-west-res-01.example:8080', scheme: 'http', host: 'us-west-res-01.example', port: 8080, masked_url: 'http://***@us-west-res-01.example:8080', has_auth: true, preset: '', session_template: '', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.88', residential: true, score: 96, grade: 'S', latency_ms: 186, last_checked_at: Math.floor(Date.now() / 1000) - 360, last_error: '' },
       { id: 3, kind: 'static', label: 'ca-tor-isp-02.example:8080', scheme: 'http', host: 'ca-tor-isp-02.example', port: 8080, masked_url: 'http://***@ca-tor-isp-02.example:8080', has_auth: true, preset: '', session_template: '', country: 'CA', enabled: true, available: true, browser_compatible: true, exit_ip: '203.0.113.19', residential: true, score: 95, grade: 'S', latency_ms: 214, last_checked_at: Math.floor(Date.now() / 1000) - 410, last_error: '' },
       { id: 4, kind: 'static', label: 'uk-lon-03.example:1080', scheme: 'socks5', host: 'uk-lon-03.example', port: 1080, masked_url: 'socks5://uk-lon-03.example:1080', has_auth: false, preset: '', session_template: '', country: 'GB', enabled: true, available: true, browser_compatible: true, exit_ip: '203.0.113.74', residential: false, score: 84, grade: 'A', latency_ms: 268, last_checked_at: Math.floor(Date.now() / 1000) - 520, last_error: '' },
-      { id: 5, kind: 'api_extract', label: '短效住宅提取 #1', scheme: 'http', host: '192.0.2.55', port: 23001, masked_url: 'http://192.0.2.55:23001', has_auth: false, preset: '', session_template: '', country: 'JP', source_id: 1, expires_at: Math.floor(Date.now() / 1000) + 780, enabled: true, available: true, browser_compatible: true, exit_ip: '192.0.2.55', residential: true, score: 92, grade: 'S', latency_ms: 164, last_checked_at: Math.floor(Date.now() / 1000) - 180, last_error: '' },
+      { id: 5, kind: 'api_extract', label: '短效住宅提取 #1', _i18n_label: ['短效住宅提取 #1', 'Short-Lived Residential Extract #1'], scheme: 'http', host: '192.0.2.55', port: 23001, masked_url: 'http://192.0.2.55:23001', has_auth: false, preset: '', session_template: '', country: 'JP', source_id: 1, expires_at: Math.floor(Date.now() / 1000) + 780, enabled: true, available: true, browser_compatible: true, exit_ip: '192.0.2.55', residential: true, score: 92, grade: 'S', latency_ms: 164, last_checked_at: Math.floor(Date.now() / 1000) - 180, last_error: '' },
       { id: 6, kind: 'static', label: 'sg-node-unprobed.example:8080', scheme: 'http', host: 'sg-node-unprobed.example', port: 8080, masked_url: 'http://***@sg-node-unprobed.example:8080', has_auth: true, preset: '', session_template: '', country: 'SG', enabled: true, available: false, browser_compatible: true, exit_ip: '', residential: false, score: 0, grade: '', latency_ms: 0, last_checked_at: 0, last_error: '' },
     ],
     builtinProxySources: [
-      { id: 1, kind: 'api_extract', label: '示例短效代理 API 提取源', masked_url: 'https://api.proxy-demo.example/get?num=5&format=txt', default_scheme: 'http', min_available: 3, ttl_minutes: 15, enabled: true, last_pulled_at: Math.floor(Date.now() / 1000) - 180, last_count: 1, last_error: '', active_entries: 1 },
+      { id: 1, kind: 'api_extract', label: '示例短效代理 API 提取源', _i18n_label: ['示例短效代理 API 提取源', 'Sample Short-Lived Proxy API Source'], masked_url: 'https://api.proxy-demo.example/get?num=5&format=txt', default_scheme: 'http', min_available: 3, ttl_minutes: 15, enabled: true, last_pulled_at: Math.floor(Date.now() / 1000) - 180, last_count: 1, last_error: '', active_entries: 1 },
     ],
     agentSkills: [
-      { id: '01_protocol_first', name: '01_protocol_first.md', title: '协议先行与接口嗅探', enabled: true, size_kb: 1.8, content: '# 协议先行与接口嗅探\n\n优先通过网络抓包或 JS 分析定位注册与提 Key 的真实 REST 接口，仅在人机校验步骤使用浏览器。' },
-      { id: '02_stealth_browser', name: '02_stealth_browser.md', title: '环境自洽与拟人交互', enabled: true, size_kb: 1.6, content: '# 环境自洽与拟人交互\n\n启用原生 Chrome 通道与 patchright 隐匿内核，表单输入走拟人键入与阶段守门员断言。' },
-      { id: '03_mail_otp', name: '03_mail_otp.md', title: '多通道接码与验证码提取', enabled: true, size_kb: 1.4, content: '# 多通道接码与验证码提取\n\n优先从内置邮箱池（Outlook OAuth2 / iCloud / IMAP）租借邮箱并按时间窗增量拉取 OTP。' },
+      {
+        id: '01_protocol_first', name: '01_protocol_first.md', title: '协议先行与接口嗅探',
+        _i18n_title: ['协议先行与接口嗅探', 'Protocol-First & Endpoint Sniffing'],
+        enabled: true, size_kb: 1.8,
+        content: '# 协议先行与接口嗅探\n\n优先通过网络抓包或 JS 分析定位注册与提 Key 的真实 REST 接口，仅在人机校验步骤使用浏览器。',
+        _i18n_content: [
+          '# 协议先行与接口嗅探\n\n优先通过网络抓包或 JS 分析定位注册与提 Key 的真实 REST 接口，仅在人机校验步骤使用浏览器。',
+          '# Protocol-First & Endpoint Sniffing\n\nPrioritize network capture or JS analysis to locate real REST endpoints for signup and key minting; use the browser only for human verification steps.',
+        ],
+      },
+      {
+        id: '02_stealth_browser', name: '02_stealth_browser.md', title: '环境自洽与拟人交互',
+        _i18n_title: ['环境自洽与拟人交互', 'Stealth Environment & Human-Like Input'],
+        enabled: true, size_kb: 1.6,
+        content: '# 环境自洽与拟人交互\n\n启用原生 Chrome 通道与 patchright 隐匿内核，表单输入走拟人键入与阶段守门员断言。',
+        _i18n_content: [
+          '# 环境自洽与拟人交互\n\n启用原生 Chrome 通道与 patchright 隐匿内核，表单输入走拟人键入与阶段守门员断言。',
+          '# Stealth Environment & Human-Like Input\n\nEnable native Chrome channel with Patchright stealth runtime; use human-like typing and stage-gate assertions for form flows.',
+        ],
+      },
+      {
+        id: '03_mail_otp', name: '03_mail_otp.md', title: '多通道接码与验证码提取',
+        _i18n_title: ['多通道接码与验证码提取', 'Multi-Channel Mail & OTP Extraction'],
+        enabled: true, size_kb: 1.4,
+        content: '# 多通道接码与验证码提取\n\n优先从内置邮箱池（Outlook OAuth2 / iCloud / IMAP）租借邮箱并按时间窗增量拉取 OTP。',
+        _i18n_content: [
+          '# 多通道接码与验证码提取\n\n优先从内置邮箱池（Outlook OAuth2 / iCloud / IMAP）租借邮箱并按时间窗增量拉取 OTP。',
+          '# Multi-Channel Mail & OTP Extraction\n\nLease mailboxes from the built-in mail pool (Outlook OAuth2 / iCloud / IMAP) first and incrementally poll OTPs within a time window.',
+        ],
+      },
     ],
     adapters: rawAdapters.map((a) => ({ ...a })),
     geometry: JSON.parse(JSON.stringify(rawGeometry)),
@@ -485,28 +599,28 @@
         id: 'job_demo_103', project: 'acmespeech', adapter: 'acmespeech', status: 'done', pid: 18420, concurrency: 1, count: 1, returncode: 0,
         started_at: `${todayStr} 20:14:09`, duration_s: 11.4,
         logs: [
-          { ts: '20:14:09', level: 'info', text: '[RegisterHub] 启动单线程引擎 · adapter=acmespeech · count=1' },
-          { ts: '20:14:10', level: 'info', text: '[Stealth] 启用 patchright 零 Runtime.enable 原生 Chrome 自洽内核' },
-          { ts: '20:14:14', level: 'info', text: '[AcmeSpeech] 填表完成并完成模拟人机校验与 6 位 OTP 接码' },
-          { ts: '20:14:20', level: 'ok', text: '[OK] 纯 REST 直出 40 位示例 API Key: ac_demo_9f4a...2d14' },
+          { ts: '20:14:09', level: 'info', text: '[RegisterHub] 启动单线程引擎 · adapter=acmespeech · count=1', _i18n_text: ['[RegisterHub] 启动单线程引擎 · adapter=acmespeech · count=1', '[RegisterHub] Starting single-thread engine · adapter=acmespeech · count=1'] },
+          { ts: '20:14:10', level: 'info', text: '[Stealth] 启用 patchright 零 Runtime.enable 原生 Chrome 自洽内核', _i18n_text: ['[Stealth] 启用 patchright 零 Runtime.enable 原生 Chrome 自洽内核', '[Stealth] Enabled Patchright zero-Runtime.enable native Chrome stealth engine'] },
+          { ts: '20:14:14', level: 'info', text: '[AcmeSpeech] 填表完成并完成模拟人机校验与 6 位 OTP 接码', _i18n_text: ['[AcmeSpeech] 填表完成并完成模拟人机校验与 6 位 OTP 接码', '[AcmeSpeech] Form filled; completed simulated verification and 6-digit email OTP'] },
+          { ts: '20:14:20', level: 'ok', text: '[OK] 纯 REST 直出 40 位示例 API Key: ac_demo_9f4a...2d14', _i18n_text: ['[OK] 纯 REST 直出 40 位示例 API Key: ac_demo_9f4a...2d14', '[OK] Minted 40-char sample API Key via REST: ac_demo_9f4a...2d14'] },
         ],
       },
       {
         id: 'job_demo_102', project: 'novaapi', adapter: 'novaapi', status: 'done', pid: 17904, concurrency: 1, count: 1, returncode: 0,
         started_at: `${todayStr} 19:51:33`, duration_s: 8.7,
         logs: [
-          { ts: '19:51:33', level: 'info', text: '[RegisterHub] 启动单线程引擎 · adapter=novaapi · count=1' },
-          { ts: '19:51:38', level: 'info', text: '[NovaAPI] Turnstile 校验放行，提取页面卡片示例 API Key' },
-          { ts: '19:51:41', level: 'ok', text: '[OK] 示例 API Key 落盘: sk-nv-demo-7b2c...d830' },
+          { ts: '19:51:33', level: 'info', text: '[RegisterHub] 启动单线程引擎 · adapter=novaapi · count=1', _i18n_text: ['[RegisterHub] 启动单线程引擎 · adapter=novaapi · count=1', '[RegisterHub] Starting single-thread engine · adapter=novaapi · count=1'] },
+          { ts: '19:51:38', level: 'info', text: '[NovaAPI] Turnstile 校验放行，提取页面卡片示例 API Key', _i18n_text: ['[NovaAPI] Turnstile 校验放行，提取页面卡片示例 API Key', '[NovaAPI] Turnstile cleared; extracted sample API Key from dashboard card'] },
+          { ts: '19:51:41', level: 'ok', text: '[OK] 示例 API Key 落盘: sk-nv-demo-7b2c...d830', _i18n_text: ['[OK] 示例 API Key 落盘: sk-nv-demo-7b2c...d830', '[OK] Sample API Key saved: sk-nv-demo-7b2c...d830'] },
         ],
       },
       {
         id: 'job_demo_101', project: 'slidersandbox', adapter: 'slidersandbox', status: 'done', pid: 16210, concurrency: 1, count: 1, returncode: 0,
         started_at: `${todayStr} 18:36:12`, duration_s: 13.8,
         logs: [
-          { ts: '18:36:12', level: 'info', text: '[RegisterHub] 启动单线程引擎 · adapter=slidersandbox · count=1' },
-          { ts: '18:36:16', level: 'info', text: '[Vision] OpenCV 双通 Canny 缺口匹配 x=164px (score=0.941)，三次贝塞尔轨迹拖动' },
-          { ts: '18:36:25', level: 'ok', text: '[OK] 滑块一次通过并完成模拟注册: elena.merc24@example.org' },
+          { ts: '18:36:12', level: 'info', text: '[RegisterHub] 启动单线程引擎 · adapter=slidersandbox · count=1', _i18n_text: ['[RegisterHub] 启动单线程引擎 · adapter=slidersandbox · count=1', '[RegisterHub] Starting single-thread engine · adapter=slidersandbox · count=1'] },
+          { ts: '18:36:16', level: 'info', text: '[Vision] OpenCV 双通 Canny 缺口匹配 x=164px (score=0.941)，三次贝塞尔轨迹拖动', _i18n_text: ['[Vision] OpenCV 双通 Canny 缺口匹配 x=164px (score=0.941)，三次贝塞尔轨迹拖动', '[Vision] OpenCV dual-pass Canny gap match x=164px (score=0.941), cubic Bezier drag'] },
+          { ts: '18:36:25', level: 'ok', text: '[OK] 滑块一次通过并完成模拟注册: elena.merc24@example.org', _i18n_text: ['[OK] 滑块一次通过并完成模拟注册: elena.merc24@example.org', '[OK] Slider passed on first try; simulated signup complete: elena.merc24@example.org'] },
         ],
       },
     ],
@@ -533,6 +647,7 @@
       {
         id: 'community_deepseek',
         name: '多模型聚合演示通道 (Demo)',
+        _i18n_name: ['多模型聚合演示通道 (Demo)', 'Multi-Model Demo Relay (Demo)'],
         format: 'openai',
         model: 'gpt-5.4-mini',
         base_url: 'https://api.demo-relay.example/v1',
@@ -561,6 +676,7 @@
       {
         id: 'demo_anthropic',
         name: 'Claude 直连演示通道 (Demo)',
+        _i18n_name: ['Claude 直连演示通道 (Demo)', 'Claude Direct Demo Channel (Demo)'],
         format: 'anthropic',
         model: 'claude-sonnet-4-6',
         base_url: 'https://api.anthropic-demo.example/v1',
@@ -592,33 +708,126 @@
     llmCalls: [],
     agentConfig: {
       name: 'RegisterHub 开源单线程 Agent',
+      _i18n_name: ['RegisterHub 开源单线程 Agent', 'RegisterHub Open-Source Single-Thread Agent'],
       description: '单线程安全自主注册专家：自动探测表单、审查适配器、试跑 1 号并输出结构化排障报告',
+      _i18n_description: [
+        '单线程安全自主注册专家：自动探测表单、审查适配器、试跑 1 号并输出结构化排障报告',
+        'Single-thread autonomous registration specialist: auto-probes forms, reviews adapters, runs 1 test signup, and outputs structured diagnostics',
+      ],
       llm_profile_id: 'community_deepseek',
       max_steps: 16,
       system_prompt: '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
+      _i18n_system_prompt: [
+        '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
+        'You are the autonomous registration engineer AI Agent for RegisterHub Community Edition (single-thread safe mode).\n1. Call update_plan first to draft a 3-4 step plan;\n2. Use probe_url to inspect forms and anti-bot signals, then write an adapter from sites/_template.py;\n3. Never fabricate success or placeholder credentials; always verify with run_adapter_once.',
+      ],
       enabled_tools: ['update_plan', 'probe_url', 'list_adapters', 'read_adapter', 'write_adapter', 'run_adapter_once', 'read_failures'],
       enabled_skills: [],
     },
-    availableTools: [
-      { name: 'update_plan', label: '更新执行计划', description: '实时更新左侧步骤进度清单', risk: 'read' },
-      { name: 'probe_url', label: '页面表单与防护嗅探', description: 'HTTP/DOM 探测表单选择器与 Turnstile/reCAPTCHA/Clerk 信号', risk: 'read' },
-      { name: 'list_adapters', label: '列出站点适配器', description: '扫描 sites/*.py 全部本地适配器清单', risk: 'read' },
-      { name: 'read_adapter', label: '读取适配器源码', description: '安全读取指定 sites/<name>.py 代码', risk: 'read' },
-      { name: 'write_adapter', label: '写入适配器代码', description: 'AST 语法校验与防假成功检查后原子写入 sites/<name>.py', risk: 'write' },
-      { name: 'run_adapter_once', label: '单线程试跑 1 号', description: '严格单线程执行 1 号实测并返回日志与成号增量', risk: 'exec' },
-      { name: 'read_failures', label: '读取失败日志', description: '读取 results/failed.txt 定位最近报错根因', risk: 'read' },
-    ],
     agentSessions: [],
     activeAgentSid: '',
     agentTimers: [],
     agentSubscribers: new Map(),
   };
 
+  function viewProxyEntry(p) {
+    if (!p) return p;
+    const { _i18n_label, ...rest } = p;
+    return _i18n_label ? { ...rest, label: L(_i18n_label[0], _i18n_label[1]) } : rest;
+  }
+  function viewProxySource(s) {
+    if (!s) return s;
+    const { _i18n_label, ...rest } = s;
+    return _i18n_label ? { ...rest, label: L(_i18n_label[0], _i18n_label[1]) } : rest;
+  }
+  function viewSkill(sk) {
+    if (!sk) return sk;
+    const { _i18n_title, _i18n_content, ...rest } = sk;
+    return {
+      ...rest,
+      title: _i18n_title ? L(_i18n_title[0], _i18n_title[1]) : rest.title,
+      content: _i18n_content ? L(_i18n_content[0], _i18n_content[1]) : rest.content,
+    };
+  }
+  function viewAccount(a) {
+    if (!a) return a;
+    const kind = a.kind === '普通账号' || !a.has_key ? L('普通账号', 'Standard Account') : a.kind;
+    return { ...a, kind };
+  }
+  function viewJobLog(l) {
+    if (!l) return l;
+    const { _i18n_text, ...rest } = l;
+    return _i18n_text ? { ...rest, text: L(_i18n_text[0], _i18n_text[1]) } : rest;
+  }
+  function viewReasoningCap(cap) {
+    if (!cap) return cap;
+    const { _i18n_summary, ...rest } = cap;
+    return _i18n_summary ? { ...rest, summary: L(_i18n_summary[0], _i18n_summary[1]) } : rest;
+  }
+  function viewLlmProfile(p) {
+    if (!p) return p;
+    const { _i18n_name, ...rest } = p;
+    const caps = {};
+    if (rest.model_reasoning_caps && typeof rest.model_reasoning_caps === 'object') {
+      for (const [m, c] of Object.entries(rest.model_reasoning_caps)) caps[m] = viewReasoningCap(c);
+    }
+    return {
+      ...rest,
+      name: _i18n_name ? L(_i18n_name[0], _i18n_name[1]) : rest.name,
+      model_reasoning_caps: caps,
+    };
+  }
+  function viewAgentConfig(cfg) {
+    if (!cfg) return cfg;
+    const { _i18n_name, _i18n_description, _i18n_system_prompt, ...rest } = cfg;
+    return {
+      ...rest,
+      name: _i18n_name ? L(_i18n_name[0], _i18n_name[1]) : rest.name,
+      description: _i18n_description ? L(_i18n_description[0], _i18n_description[1]) : rest.description,
+      system_prompt: _i18n_system_prompt ? L(_i18n_system_prompt[0], _i18n_system_prompt[1]) : rest.system_prompt,
+    };
+  }
+  function getAvailableTools() {
+    return [
+      { name: 'update_plan', label: L('更新执行计划', 'Update Plan'), description: L('实时更新左侧步骤进度清单', 'Live-update the execution step checklist'), risk: 'read' },
+      { name: 'probe_url', label: L('页面表单与防护嗅探', 'Form & Defense Probe'), description: L('HTTP/DOM 探测表单选择器与 Turnstile/reCAPTCHA/Clerk 信号', 'Probe DOM selectors and Turnstile/reCAPTCHA/Clerk signals via HTTP/DOM'), risk: 'read' },
+      { name: 'list_adapters', label: L('列出站点适配器', 'List Site Adapters'), description: L('扫描 sites/*.py 全部本地适配器清单', 'Scan all local adapters under sites/*.py'), risk: 'read' },
+      { name: 'read_adapter', label: L('读取适配器源码', 'Read Adapter Source'), description: L('安全读取指定 sites/<name>.py 代码', 'Safely read code of a specified sites/<name>.py adapter'), risk: 'read' },
+      { name: 'write_adapter', label: L('写入适配器代码', 'Write Adapter Code'), description: L('AST 语法校验与防假成功检查后原子写入 sites/<name>.py', 'Atomically write sites/<name>.py after AST syntax and anti-fake-success checks'), risk: 'write' },
+      { name: 'run_adapter_once', label: L('单线程试跑 1 号', 'Run 1 Test Signup'), description: L('严格单线程执行 1 号实测并返回日志与成号增量', 'Execute a strict single-thread test signup and return logs & account delta'), risk: 'exec' },
+      { name: 'read_failures', label: L('读取失败日志', 'Read Failure Logs'), description: L('读取 results/failed.txt 定位最近报错根因', 'Inspect results/failed.txt to pinpoint recent failure root causes'), risk: 'read' },
+    ];
+  }
+  function viewAgentPlanStep(st) {
+    if (!st) return st;
+    const { _i18n_title, ...rest } = st;
+    return _i18n_title ? { ...rest, title: L(_i18n_title[0], _i18n_title[1]) } : rest;
+  }
+  function viewAgentMessage(m) {
+    if (!m) return m;
+    const { _i18n_content, _i18n_thinking, ...rest } = m;
+    const out = { ...rest };
+    if (_i18n_content) out.content = L(_i18n_content[0], _i18n_content[1]);
+    if (_i18n_thinking) out.thinking = L(_i18n_thinking[0], _i18n_thinking[1]);
+    return out;
+  }
+  function viewAgentSession(s) {
+    if (!s) return s;
+    const { _i18n_title, ...rest } = s;
+    return {
+      ...rest,
+      title: _i18n_title ? L(_i18n_title[0], _i18n_title[1]) : rest.title,
+      plan_steps: Array.isArray(rest.plan_steps) ? rest.plan_steps.map(viewAgentPlanStep) : [],
+      messages: Array.isArray(rest.messages) ? rest.messages.map(viewAgentMessage) : [],
+    };
+  }
+
   function seedAgentSessions() {
     state.agentSessions = [
       {
         id: 'ag_demo_acmespeech',
         title: 'AcmeSpeech 示例站表单探测与协议出 Key',
+        _i18n_title: ['AcmeSpeech 示例站表单探测与协议出 Key', 'AcmeSpeech Demo Form Probe & Protocol Key Mint'],
         status: 'done',
         target_url: 'https://console.acmespeech.example.com/signup',
         llm_profile_id: 'community_deepseek',
@@ -635,14 +844,22 @@
         created_at: `${todayStr} 20:05`,
         updated_at: `${todayStr} 20:06`,
         plan_steps: [
-          { id: 'p1', title: '探测示例注册页 DOM 与人机防护信号', status: 'done' },
-          { id: 'p2', title: '审查 sites/acmespeech.py REST 提 Key 逻辑', status: 'done' },
-          { id: 'p3', title: '单线程试跑 1 号验收示例 Key 产出', status: 'done' },
-          { id: 'p4', title: '汇总实测报告与导出指引', status: 'done' },
+          { id: 'p1', title: '探测示例注册页 DOM 与人机防护信号', _i18n_title: ['探测示例注册页 DOM 与人机防护信号', 'Probe demo signup DOM & anti-bot signals'], status: 'done' },
+          { id: 'p2', title: '审查 sites/acmespeech.py REST 提 Key 逻辑', _i18n_title: ['审查 sites/acmespeech.py REST 提 Key 逻辑', 'Review REST key-minting logic in sites/acmespeech.py'], status: 'done' },
+          { id: 'p3', title: '单线程试跑 1 号验收示例 Key 产出', _i18n_title: ['单线程试跑 1 号验收示例 Key 产出', 'Run 1 single-thread test to verify sample Key output'], status: 'done' },
+          { id: 'p4', title: '汇总实测报告与导出指引', _i18n_title: ['汇总实测报告与导出指引', 'Summarize verification report & export guide'], status: 'done' },
         ],
         usage: { input_tokens: 4820, output_tokens: 1140, total_tokens: 5960, cache_read_tokens: 3900, last_tok_s: 158.4, last_ttft_ms: 420 },
         messages: [
-          { id: 'm1', role: 'user', content: '探测 https://console.acmespeech.example.com/signup 并单线程试跑 1 号验证出 Key', ts: `${todayStr} 20:05:11` },
+          {
+            id: 'm1', role: 'user',
+            content: '探测 https://console.acmespeech.example.com/signup 并单线程试跑 1 号验证出 Key',
+            _i18n_content: [
+              '探测 https://console.acmespeech.example.com/signup 并单线程试跑 1 号验证出 Key',
+              'Probe https://console.acmespeech.example.com/signup and run 1 single-thread test to verify API Key minting',
+            ],
+            ts: `${todayStr} 20:05:11`,
+          },
           {
             id: 'm2', role: 'tool', tool_call_id: 'tc_ac_1', tool_name: 'probe_url', status: 'done', ok: true, duration_ms: 680,
             tool_args: { url: 'https://console.acmespeech.example.com/signup' },
@@ -658,6 +875,10 @@
           {
             id: 'm4', role: 'assistant', model: 'deepseek-chat',
             thinking: '已通过 probe_url 确认虚拟演示站 #email 与 #new-password 选择器以及 OTP 提 Key 链路；调用 run_adapter_once 模拟 11.4s 产出 40 位示例 API Key。',
+            _i18n_thinking: [
+              '已通过 probe_url 确认虚拟演示站 #email 与 #new-password 选择器以及 OTP 提 Key 链路；调用 run_adapter_once 模拟 11.4s 产出 40 位示例 API Key。',
+              'Confirmed #email and #new-password selectors and the OTP-to-Key flow via probe_url; run_adapter_once simulated a 40-char sample API Key in 11.4s.',
+            ],
             metrics: { model: 'deepseek-chat', input_tokens: 4820, output_tokens: 1140, cache_read_tokens: 3900, cache_hit_pct: 81, tok_s: 158.4, ttft_ms: 420, latency_ms: 5200 },
             content:
               '### AcmeSpeech 虚拟示例站注册与提 Key 演示完成\n\n' +
@@ -672,6 +893,32 @@
               'api_key = resp.json()["key"]\n' +
               '```\n\n' +
               '> 提示：你可以在下方直接输入任意虚拟 URL 或问题，体验 **实时流式 Markdown 排版** 与 **可折叠工具调用流**（纯前端模拟）。',
+            _i18n_content: [
+              '### AcmeSpeech 虚拟示例站注册与提 Key 演示完成\n\n' +
+              '| 检查项 | 演示结果 | 备注 |\n' +
+              '| :--- | :--- | :--- |\n' +
+              '| 目标入口 | `https://console.acmespeech.example.com/signup` | RFC 2606 虚拟演示域名 |\n' +
+              '| 协议提 Key | **通过** (`11.4s`) | 拿到 Session 后直接 REST 签发示例 Key |\n' +
+              '| 凭据落盘 | `ac_demo_9f4a...2d14` | 已同步至「账号资产」支持 CSV/Bitwarden 导出 |\n\n' +
+              '```python\n' +
+              '# 关键协议提 Key 片段（见 sites/acmespeech.py）\n' +
+              'resp = session.post(f"{API}/projects/default/keys", json={"name": "RegisterHub-Demo"})\n' +
+              'api_key = resp.json()["key"]\n' +
+              '```\n\n' +
+              '> 提示：你可以在下方直接输入任意虚拟 URL 或问题，体验 **实时流式 Markdown 排版** 与 **可折叠工具调用流**（纯前端模拟）。',
+              '### AcmeSpeech Synthetic Demo Signup & Key Mint Complete\n\n' +
+              '| Check | Demo Result | Notes |\n' +
+              '| :--- | :--- | :--- |\n' +
+              '| Target URL | `https://console.acmespeech.example.com/signup` | RFC 2606 synthetic showcase domain |\n' +
+              '| Protocol Key Mint | **Passed** (`11.4s`) | Mints sample API Key directly via REST after session auth |\n' +
+              '| Credential Saved | `ac_demo_9f4a...2d14` | Synced to **Assets** with CSV / Bitwarden export |\n\n' +
+              '```python\n' +
+              '# Core protocol key-minting snippet (see sites/acmespeech.py)\n' +
+              'resp = session.post(f"{API}/projects/default/keys", json={"name": "RegisterHub-Demo"})\n' +
+              'api_key = resp.json()["key"]\n' +
+              '```\n\n' +
+              '> Tip: Enter any synthetic URL or question below to try **live streaming Markdown rendering** and **collapsible tool call streams** (100% client-side simulation).',
+            ],
             ts: `${todayStr} 20:05:32`,
           },
         ],
@@ -680,6 +927,7 @@
       {
         id: 'ag_demo_slider',
         title: 'SliderSandbox OpenCV 滑块缺口排障',
+        _i18n_title: ['SliderSandbox OpenCV 滑块缺口排障', 'SliderSandbox OpenCV Slider Gap Diagnostics'],
         status: 'done',
         target_url: 'https://auth.slidersandbox.example.com/register',
         llm_profile_id: 'community_deepseek',
@@ -696,13 +944,21 @@
         created_at: `${todayStr} 18:30`,
         updated_at: `${todayStr} 18:31`,
         plan_steps: [
-          { id: 'q1', title: '读取最近失败日志定位偏移根因', status: 'done' },
-          { id: 'q2', title: '校验 Canny 边缘匹配与贝塞尔拖动曲线', status: 'done' },
-          { id: 'q3', title: '单线程复测 1 号验收通过', status: 'done' },
+          { id: 'q1', title: '读取最近失败日志定位偏移根因', _i18n_title: ['读取最近失败日志定位偏移根因', 'Read recent failure logs to pinpoint offset root cause'], status: 'done' },
+          { id: 'q2', title: '校验 Canny 边缘匹配与贝塞尔拖动曲线', _i18n_title: ['校验 Canny 边缘匹配与贝塞尔拖动曲线', 'Verify Canny edge matching & Bezier drag curve'], status: 'done' },
+          { id: 'q3', title: '单线程复测 1 号验收通过', _i18n_title: ['单线程复测 1 号验收通过', 'Re-run 1 single-thread test to confirm pass'], status: 'done' },
         ],
         usage: { input_tokens: 3190, output_tokens: 740, total_tokens: 3930, cache_read_tokens: 2400, last_tok_s: 142.1, last_ttft_ms: 390 },
         messages: [
-          { id: 'qm1', role: 'user', content: '排查 https://auth.slidersandbox.example.com/register 滑块偏移并复测 1 号', ts: `${todayStr} 18:30:10` },
+          {
+            id: 'qm1', role: 'user',
+            content: '排查 https://auth.slidersandbox.example.com/register 滑块偏移并复测 1 号',
+            _i18n_content: [
+              '排查 https://auth.slidersandbox.example.com/register 滑块偏移并复测 1 号',
+              'Diagnose slider offset on https://auth.slidersandbox.example.com/register and re-run 1 test',
+            ],
+            ts: `${todayStr} 18:30:10`,
+          },
           {
             id: 'qm2', role: 'tool', tool_call_id: 'tc_sl_1', tool_name: 'run_adapter_once', status: 'done', ok: true, duration_ms: 13800,
             tool_args: { adapter: 'slidersandbox' },
@@ -713,6 +969,10 @@
             id: 'qm3', role: 'assistant', model: 'deepseek-chat',
             metrics: { model: 'deepseek-chat', input_tokens: 3190, output_tokens: 740, cache_read_tokens: 2400, cache_hit_pct: 75, tok_s: 142.1, ttft_ms: 390, latency_ms: 4100 },
             content: '已完成 **SliderSandbox** 离线 OpenCV 双通边缘滑块求解验证，匹配置信度 `0.941`，单号复测一次通过。',
+            _i18n_content: [
+              '已完成 **SliderSandbox** 离线 OpenCV 双通边缘滑块求解验证，匹配置信度 `0.941`，单号复测一次通过。',
+              'Completed **SliderSandbox** offline OpenCV dual-pass Canny slider verification (confidence `0.941`); single-thread re-test passed on the first attempt.',
+            ],
             ts: `${todayStr} 18:30:29`,
           },
         ],
@@ -746,11 +1006,11 @@
     const m = String(model || '').trim();
     const sp = splitDemoTokens(inTok, crTok, cwTok, outTok);
     if (/:free\b/i.test(m)) {
-      return { cost_usd: 0, no_cache_usd: 0, saved_usd: 0, tier: '免费模型', matched: true };
+      return { cost_usd: 0, no_cache_usd: 0, saved_usd: 0, tier: L('免费模型', 'Free Model'), matched: true };
     }
     const hit = DEMO_PRICING_RULES.find((r) => r.re.test(m));
     if (!hit) {
-      return { cost_usd: 0, no_cache_usd: 0, saved_usd: 0, tier: '未匹配标价', matched: false };
+      return { cost_usd: 0, no_cache_usd: 0, saved_usd: 0, tier: L('未匹配标价', 'Unmatched Pricing'), matched: false };
     }
     const cost = (sp.uncached * hit.inP + sp.cacheRead * hit.crP + sp.cacheWrite * hit.cwP + sp.output * hit.outP) / 1e6;
     const noCache = (sp.input * hit.inP + sp.output * hit.outP) / 1e6;
@@ -904,11 +1164,11 @@
 
     // Seed 18 detailed recent call logs for AI 引擎「调用日志」tab &「查看」deep-links
     const samplePrompts = [
-      '探测目标注册页 DOM 表单与人机防护信号并输出选择器映射',
-      '审查 sites/acmespeech.py 的 REST 提 Key 步骤并校验状态码',
-      '排查 SliderSandbox OpenCV 滑块偏移并复测 1 号验收',
-      '从 HAR 抓包提炼注册协议端点与 Token 签发链路',
-      '生成高熵真实身份与单线程注册执行计划',
+      ['探测目标注册页 DOM 表单与人机防护信号并输出选择器映射', 'Probe target signup DOM forms & anti-bot signals and output selector mapping'],
+      ['审查 sites/acmespeech.py 的 REST 提 Key 步骤并校验状态码', 'Review REST API Key minting in sites/acmespeech.py and verify HTTP status codes'],
+      ['排查 SliderSandbox OpenCV 滑块偏移并复测 1 号验收', 'Diagnose SliderSandbox OpenCV slider offset and re-run 1 test signup'],
+      ['从 HAR 抓包提炼注册协议端点与 Token 签发链路', 'Extract signup protocol endpoints and token issuance chain from HAR capture'],
+      ['生成高熵真实身份与单线程注册执行计划', 'Generate high-entropy realistic identity and single-thread registration plan'],
     ];
     for (let i = 0; i < 18; i += 1) {
       const sp = specs[i % specs.length];
@@ -924,6 +1184,7 @@
       const lat = ok ? Math.round(ttft + (outT / Math.max(20, tokS)) * 1000) : 1850;
       const cid = `call_demo_${1000 + i}`;
       const tsHms = `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}:${pad2(dt.getSeconds())}`;
+      const pPair = samplePrompts[i % samplePrompts.length];
       calls.push({
         id: cid,
         ts: tsHms,
@@ -948,13 +1209,16 @@
         cache_hit_pct: Math.round(hitPct),
         context_tokens: inT,
         error: ok ? '' : 'HTTP 429: Upstream rate limit (演示模拟报错)',
+        _i18n_error: ok ? null : ['HTTP 429: Upstream rate limit (演示模拟报错)', 'HTTP 429: Upstream rate limit (Demo simulation)'],
         has_bodies: true,
+        _i18n_prompt: pPair,
+        _i18n_step: i + 1,
         request_body: {
           model: sp.model,
           stream: true,
           messages: [
             { role: 'system', content: '你是 RegisterHub 自主注册工程师 AI 代理（演示模拟请求体）' },
-            { role: 'user', content: samplePrompts[i % samplePrompts.length] },
+            { role: 'user', content: pPair[0] },
           ],
         },
         response_body: ok
@@ -970,11 +1234,55 @@
     state.llmCalls = calls;
   }
 
+  function viewLlmCall(c) {
+    if (!c) return c;
+    const { _i18n_error, _i18n_prompt, _i18n_step, _i18n_live_resp, ...rest } = c;
+    const prof = state.llmProfiles.find((p) => p.id === rest.profile_id);
+    const pname = prof ? viewLlmProfile(prof).name : rest.profile_name;
+    let reqBody = rest.request_body;
+    if (_i18n_prompt && reqBody) {
+      reqBody = {
+        ...reqBody,
+        messages: [
+          {
+            role: 'system',
+            content: L(
+              '你是 RegisterHub 自主注册工程师 AI 代理（演示模拟请求体）',
+              'You are the RegisterHub autonomous registration engineer AI Agent (Demo request payload)'
+            ),
+          },
+          { role: 'user', content: L(_i18n_prompt[0], _i18n_prompt[1]) },
+        ],
+      };
+    }
+    let respBody = rest.response_body;
+    if (_i18n_step != null && respBody) {
+      respBody = rest.ok
+        ? {
+            ...respBody,
+            content: L(
+              `已完成第 ${_i18n_step} 步分析与工具校验，输入缓存命中 ${rest.cache_hit_pct}%（演示模拟响应体）。`,
+              `Completed step ${_i18n_step} analysis and tool check with ${rest.cache_hit_pct}% prompt cache hit (Demo response payload).`
+            ),
+          }
+        : { error: { message: L('Upstream rate limit (演示模拟)', 'Upstream rate limit (Demo simulation)') } };
+    } else if (_i18n_live_resp && respBody) {
+      respBody = { ...respBody, content: L(_i18n_live_resp[0], _i18n_live_resp[1]) };
+    }
+    return {
+      ...rest,
+      profile_name: pname,
+      error: _i18n_error ? L(_i18n_error[0], _i18n_error[1]) : rest.error,
+      request_body: reqBody,
+      response_body: respBody,
+    };
+  }
+
   function recordDemoUsageCall({ profileId, model, sessionId, inputTokens, outputTokens, cacheReadTokens, ttftMs, tokS, latencyMs, promptPreview }) {
     const now = new Date();
     const prof = state.llmProfiles.find((p) => p.id === (profileId || state.activeLlmId)) || state.llmProfiles[0];
     const pid = prof?.id || 'community_deepseek';
-    const pname = prof?.name || '多模型聚合演示通道 (Demo)';
+    const pname = prof ? viewLlmProfile(prof).name : L('多模型聚合演示通道 (Demo)', 'Multi-Model Demo Relay (Demo)');
     const fmt = prof?.format || 'openai';
     const m = model || prof?.model || 'gpt-5.4-mini';
     const inT = Math.max(1, Number(inputTokens) || 1840);
@@ -1029,8 +1337,9 @@
       context_tokens: inT,
       error: '',
       has_bodies: true,
+      _i18n_live_resp: ['演示模拟实时响应已记录至小时用量账本。', 'Simulated live response recorded into hourly usage ledger.'],
       request_body: { model: m, messages: [{ role: 'user', content: String(promptPreview || '').slice(0, 200) }] },
-      response_body: { content: '演示模拟实时响应已记录至小时用量账本。', usage: { prompt_tokens: inT, completion_tokens: outT, cache_read_tokens: crT } },
+      response_body: { content: L('演示模拟实时响应已记录至小时用量账本。', 'Simulated live response recorded into hourly usage ledger.'), usage: { prompt_tokens: inT, completion_tokens: outT, cache_read_tokens: crT } },
     });
   }
 
@@ -1068,7 +1377,7 @@
     }
 
     const pmeta = {};
-    for (const p of state.llmProfiles) pmeta[p.id] = p;
+    for (const p of state.llmProfiles) pmeta[p.id] = viewLlmProfile(p);
     const profileOptsMap = new Map();
     const modelOptsSet = new Set();
     let allHourlyTokens = 0;
@@ -1220,7 +1529,7 @@
       return {
         model: mname,
         share_pct: summaryFin.total_tokens > 0 ? Math.round((fin.total_tokens / grandTok) * 1000) / 10 : 0,
-        pricing_tier: mm.pricing_tier || '未知',
+        pricing_tier: mm.pricing_tier || L('未知', 'Unknown'),
         pricing_matched: Boolean(mm.pricing_matched),
         ...fin,
       };
@@ -1263,7 +1572,7 @@
       ltCost += sCost.cost_usd; ltSaved += sCost.saved_usd;
       bySession.push({
         session_id: s.id,
-        title: s.title || '未命名会话',
+        title: viewAgentSession(s).title || L('未命名会话', 'Untitled Session'),
         status: s.status || 'done',
         target_url: s.target_url || '',
         model: sModel,
@@ -1291,7 +1600,7 @@
       ltCost += fin.estimated_cost_usd; ltSaved += fin.cache_saved_usd;
       bySession.push({
         session_id: sid,
-        title: sid === 'ag_demo_novaapi' ? 'NovaAPI Turnstile 协议试跑 (归档)' : `已归档会话 (${sid.slice(-6)})`,
+        title: sid === 'ag_demo_novaapi' ? L('NovaAPI Turnstile 协议试跑 (归档)', 'NovaAPI Turnstile Protocol Run (Archived)') : L(`已归档会话 (${sid.slice(-6)})`, `Archived Session (${sid.slice(-6)})`),
         status: 'archived',
         target_url: sid === 'ag_demo_novaapi' ? 'https://portal.nova-api.example.com/signup' : '',
         model: 'gemini-2.5-flash',
@@ -1348,7 +1657,10 @@
         profiles: Array.from(profileOptsMap.entries()).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
         models: Array.from(modelOptsSet).sort((a, b) => a.localeCompare(b)),
       },
-      pricing_note: '费用按各模型公开标价参考估算（免费模型计 $0，中转/自建渠道请以实际账单为准 · 演示模拟数据）',
+      pricing_note: L(
+        '费用按各模型公开标价参考估算（免费模型计 $0，中转/自建渠道请以实际账单为准 · 演示模拟数据）',
+        'Estimated from public model list pricing ($0 for free models; check actual billing for relays/self-hosted endpoints · Demo data)'
+      ),
     };
   }
 
@@ -1383,9 +1695,10 @@
   }
 
   function agentSummary(s) {
+    const title = s._i18n_title ? L(s._i18n_title[0], s._i18n_title[1]) : s.title;
     return {
       id: s.id,
-      title: s.title,
+      title,
       status: s.status,
       target_url: s.target_url,
       llm_profile_id: s.llm_profile_id,
@@ -1461,7 +1774,7 @@
     _attachJob(jid) {
       const job = state.jobs.find((x) => x.id === jid);
       if (!job) { this._emit('error', {}); return; }
-      for (const l of job.logs) this.pushData({ type: 'log', ...l });
+      for (const l of job.logs) this.pushData({ type: 'log', ...viewJobLog(l) });
       if (job.status !== 'running') {
         this.pushData({ type: 'status', status: job.status, returncode: job.returncode });
         return;
@@ -1491,7 +1804,12 @@
   }
 
   function startSimulatedJob({ project, site, adapter, count = 1 }) {
-    if (state.activeJobId) return { ok: false, error: `单线程模式已有运行中任务 (${state.activeJobId})` };
+    if (state.activeJobId) {
+      return {
+        ok: false,
+        error: L(`单线程模式已有运行中任务 (${state.activeJobId})`, `Single-thread mode already has a running job (${state.activeJobId})`),
+      };
+    }
     const name = String(project || site || adapter || 'demo').trim();
     const targetAd = state.adapters.find((a) => a.name === name) || state.adapters[0];
     const adName = targetAd ? targetAd.name : name;
@@ -1505,16 +1823,24 @@
     state.jobs.unshift(job);
     state.activeJobId = jid;
 
-    const pushLog = (text, level = 'info') => {
-      const entry = { ts: nowTime(), level, text };
+    const pushLog = (zhText, enText, level = 'info') => {
+      const entry = { ts: nowTime(), level, text: L(zhText, enText), _i18n_text: [zhText, enText] };
       job.logs.push(entry);
-      broadcastJob(jid, { type: 'log', ...entry });
+      broadcastJob(jid, { type: 'log', ...viewJobLog(entry) });
     };
 
     const keyPrefixMap = { acmespeech: 'ac_demo_', novaapi: 'sk-nv-demo-', studio_oauth: 'st_demo_' };
     const steps = [
-      { delay: 160, level: 'info', text: `[Demo] 启动单线程模拟试跑 · adapter=${adName} · count=${runs} · -c 1` },
-      { delay: 540, level: 'info', text: '[Stealth] 注入原生 Chrome 自洽内核 (patchright 零 Runtime.enable)' },
+      {
+        delay: 160, level: 'info',
+        zh: `[Demo] 启动单线程模拟试跑 · adapter=${adName} · count=${runs} · -c 1`,
+        en: `[Demo] Starting single-thread simulated run · adapter=${adName} · count=${runs} · -c 1`,
+      },
+      {
+        delay: 540, level: 'info',
+        zh: '[Stealth] 注入原生 Chrome 自洽内核 (patchright 零 Runtime.enable)',
+        en: '[Stealth] Injecting native Chrome stealth engine (Patchright zero Runtime.enable)',
+      },
     ];
     let t = 960;
     for (let i = 0; i < runs; i += 1) {
@@ -1526,13 +1852,22 @@
         id: `acc_${Date.now()}_${i}`, project: adName, email: p.email, password: pwd,
         credential: key, has_key: Boolean(key), kind: key ? 'API Key' : '普通账号', ip: '198.51.100.42', created_at: nowDateTime().slice(0, 16),
       };
-      steps.push({ delay: t, level: 'info', text: `[#${i + 1}/${runs}] 生成多国高熵人设: ${p.full_name} <${p.email}>` });
+      steps.push({
+        delay: t, level: 'info',
+        zh: `[#${i + 1}/${runs}] 生成多国高熵人设: ${p.full_name} <${p.email}>`,
+        en: `[#${i + 1}/${runs}] Generated high-entropy persona: ${p.full_name} <${p.email}>`,
+      });
       t += 480;
-      steps.push({ delay: t, level: 'info', text: `[#${i + 1}/${runs}] 打开 ${targetAd?.target_url || 'embedded'}，拟人键入表单并通过校验` });
+      steps.push({
+        delay: t, level: 'info',
+        zh: `[#${i + 1}/${runs}] 打开 ${targetAd?.target_url || 'embedded'}，拟人键入表单并通过校验`,
+        en: `[#${i + 1}/${runs}] Opening ${targetAd?.target_url || 'embedded'}, typing form inputs & clearing verification`,
+      });
       t += 520;
       steps.push({
         delay: t, level: 'ok',
-        text: key ? `[OK] [#${i + 1}/${runs}] 模拟成号并落盘: ${p.email} (Key: ${maskKey(key)})` : `[OK] [#${i + 1}/${runs}] 模拟成号并落盘: ${p.email}`,
+        zh: key ? `[OK] [#${i + 1}/${runs}] 模拟成号并落盘: ${p.email} (Key: ${maskKey(key)})` : `[OK] [#${i + 1}/${runs}] 模拟成号并落盘: ${p.email}`,
+        en: key ? `[OK] [#${i + 1}/${runs}] Simulated signup saved: ${p.email} (Key: ${maskKey(key)})` : `[OK] [#${i + 1}/${runs}] Simulated signup saved: ${p.email}`,
         addAcc: acc,
       });
       t += 320;
@@ -1542,7 +1877,7 @@
     for (const s of steps) {
       state.jobTimers.push(setTimeout(() => {
         if (job.status !== 'running') return;
-        pushLog(s.text, s.level);
+        pushLog(s.zh, s.en, s.level);
         if (s.addAcc) {
           state.accounts.unshift(s.addAcc);
           const lastBar = state.dailyTrend[state.dailyTrend.length - 1];
@@ -1556,7 +1891,11 @@
       job.returncode = 0;
       job.duration_s = Number(((Date.now() - startMs) / 1000).toFixed(1));
       state.activeJobId = '';
-      pushLog(`[Demo] 单站试跑模拟完成 · 新增 ${runs} 条模拟账号（纯前端演示）`, 'ok');
+      pushLog(
+        `[Demo] 单站试跑模拟完成 · 新增 ${runs} 条模拟账号（纯前端演示）`,
+        `[Demo] Simulated run complete · Added ${runs} demo account(s) (frontend demo)`,
+        'ok'
+      );
       broadcastJob(jid, { type: 'status', status: 'done', returncode: 0 });
     }, t + 260));
 
@@ -1572,9 +1911,11 @@
       job.status = 'stopped';
       job.returncode = -15;
       state.activeJobId = '';
-      const entry = { ts: nowTime(), level: 'warn', text: '[Demo] 已手动停止当前模拟任务' };
+      const zh = '[Demo] 已手动停止当前模拟任务';
+      const en = '[Demo] Stopped current simulated job manually';
+      const entry = { ts: nowTime(), level: 'warn', text: L(zh, en), _i18n_text: [zh, en] };
       job.logs.push(entry);
-      broadcastJob(jid, { type: 'log', ...entry });
+      broadcastJob(jid, { type: 'log', ...viewJobLog(entry) });
       broadcastJob(jid, { type: 'status', status: 'stopped', returncode: -15 });
     }
     return { ok: true, status: job.status };
@@ -1595,8 +1936,14 @@
     const urlDisplay = sess.target_url || 'https://example.com/signup';
     let slug = 'demo_site';
     try { slug = new URL(urlDisplay).hostname.replace(/^www\./, '').split('.')[0].replace(/[^a-zA-Z0-9_]/g, '_') || 'demo_site'; } catch {}
-    if (!sess.title || sess.title.startsWith('新注册任务会话')) {
-      sess.title = targetUrl ? `${slug} 自主注册分析` : content.slice(0, 26);
+    if (!sess.title || sess.title.startsWith('新注册任务会话') || sess.title.startsWith('New Signup Session')) {
+      if (targetUrl) {
+        sess._i18n_title = [`${slug} 自主注册分析`, `${slug} Autonomous Signup Analysis`];
+        sess.title = L(sess._i18n_title[0], sess._i18n_title[1]);
+      } else {
+        delete sess._i18n_title;
+        sess.title = content.slice(0, 26);
+      }
     }
 
     sess.status = 'running';
@@ -1608,13 +1955,13 @@
     pushAgentEvent(sess, { type: 'user_msg', message: userMsg, content });
 
     const planSteps = [
-      '探测目标注册页 DOM 表单与防护信号',
-      `生成并校验 sites/${slug}.py 适配器骨架`,
-      '单线程安全试跑 1 号验收产物',
-      '输出流式结构化验收结论',
+      ['探测目标注册页 DOM 表单与防护信号', 'Probe target signup DOM forms & anti-bot signals'],
+      [`生成并校验 sites/${slug}.py 适配器骨架`, `Generate & validate sites/${slug}.py adapter skeleton`],
+      ['单线程安全试跑 1 号验收产物', 'Run 1 safe single-thread test to verify output'],
+      ['输出流式结构化验收结论', 'Stream structured verification summary'],
     ];
-    const makePlan = (doneCnt, runIdx) => planSteps.map((title, i) => ({
-      id: `p_${i}`, title, status: i < doneCnt ? 'done' : i === runIdx ? 'running' : 'pending',
+    const makePlan = (doneCnt, runIdx) => planSteps.map(([zh, en], i) => ({
+      id: `p_${i}`, title: L(zh, en), _i18n_title: [zh, en], status: i < doneCnt ? 'done' : i === runIdx ? 'running' : 'pending',
     }));
 
     const cid1 = `tc_p_${randHex(4)}`;
@@ -1627,8 +1974,15 @@
     // 1. Live thinking delta + Plan + Tool 1
     schedule(140, () => {
       sess.plan_steps = makePlan(0, 0);
-      pushAgentEvent(sess, { type: 'plan', plan_steps: sess.plan_steps, steps: sess.plan_steps });
-      pushAgentEvent(sess, { type: 'thinking_delta', delta: `正在分析目标指令「${content.slice(0, 40)}」，准备先探测 ${urlDisplay} 的表单选择器与人机防护特征…` });
+      const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
+      pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
+      pushAgentEvent(sess, {
+        type: 'thinking_delta',
+        delta: L(
+          `正在分析目标指令「${content.slice(0, 40)}」，准备先探测 ${urlDisplay} 的表单选择器与人机防护特征…`,
+          `Analyzing instruction "${content.slice(0, 40)}"; probing form selectors and anti-bot signals on ${urlDisplay}...`
+        ),
+      });
     });
     schedule(520, () => {
       const tm = { id: `m_t_${cid1}`, role: 'tool', tool_call_id: cid1, tool_name: 'probe_url', tool_args: { url: urlDisplay }, status: 'running', ts: nowDateTime() };
@@ -1642,7 +1996,8 @@
       if (tm) { tm.status = 'done'; tm.ok = true; tm.duration_ms = 640; tm.tool_result = resStr; }
       pushAgentEvent(sess, { type: 'tool_end', call_id: cid1, tool_call_id: cid1, tool_name: 'probe_url', name: 'probe_url', ok: true, status: 'done', duration_ms: 640, result: resStr, output: resStr });
       sess.plan_steps = makePlan(2, 2);
-      pushAgentEvent(sess, { type: 'plan', plan_steps: sess.plan_steps, steps: sess.plan_steps });
+      const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
+      pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
 
       const tm2 = { id: `m_t_${cid2}`, role: 'tool', tool_call_id: cid2, tool_name: 'run_adapter_once', tool_args: { adapter: slug }, status: 'running', ts: nowDateTime() };
       sess.messages.push(tm2);
@@ -1652,7 +2007,8 @@
     // 2. Tool 2 finishes + Real-time chunked Markdown text_delta stream!
     const simProf = generateProfile('US');
     const simKey = `sk_demo_${randHex(24)}`;
-    const fullReply =
+    const clsName = `${slug[0].toUpperCase() + slug.slice(1)}Adapter`;
+    const fullReplyZh =
       `### 「${slug}」单线程自主闭环演示完成\n\n` +
       `已完成针对 \`${urlDisplay}\` 的表单嗅探与模拟试跑验收：\n\n` +
       `| 环节 | 状态 | 实测摘要 |\n` +
@@ -1662,11 +2018,27 @@
       `| 模拟凭据 | **已入库** | \`${maskKey(simKey)}\`（可在「账号资产」查看） |\n\n` +
       `\`\`\`python\n` +
       `# 派生适配器核心骨架 sites/${slug}.py\n` +
-      `class ${slug[0].toUpperCase() + slug.slice(1)}Adapter(BaseSiteAdapter):\n` +
+      `class ${clsName}(BaseSiteAdapter):\n` +
       `    def target_url(self) -> str:\n` +
       `        return "${urlDisplay}"\n` +
       `\`\`\`\n\n` +
       `> 当前页面为 **纯前端静态演示**，展示了与 AutoRegister Studio (\`:18888\`) 一致的 **实时流式 Markdown 渲染**；克隆 [RegisterHub GitHub 仓库](https://github.com/waw666waw666/RegisterHub) 本地运行 \`python main.py --web\` 即可连接真实模型与 Chrome。`;
+    const fullReplyEn =
+      `### "${slug}" Single-Thread Autonomous Demo Complete\n\n` +
+      `Completed form probing and simulated verification for \`${urlDisplay}\`:\n\n` +
+      `| Stage | Status | Summary |\n` +
+      `| :--- | :--- | :--- |\n` +
+      `| Form Probe | **4 Signals Hit** | \`input[type="email"]\` / \`input[type="password"]\` |\n` +
+      `| Simulated Signup | **Passed** | \`${simProf.email}\` |\n` +
+      `| Sample Credential | **Saved** | \`${maskKey(simKey)}\` (visible in **Assets**) |\n\n` +
+      `\`\`\`python\n` +
+      `# Generated adapter skeleton: sites/${slug}.py\n` +
+      `class ${clsName}(BaseSiteAdapter):\n` +
+      `    def target_url(self) -> str:\n` +
+      `        return "${urlDisplay}"\n` +
+      `\`\`\`\n\n` +
+      `> This page is a **pure-frontend static demo** showcasing the same **live streaming Markdown rendering** as AutoRegister Studio (\`:18888\`). Clone [RegisterHub on GitHub](https://github.com/waw666waw666/RegisterHub) and run \`python main.py --web\` locally to connect real LLMs and Chrome.`;
+    const fullReply = L(fullReplyZh, fullReplyEn);
 
     schedule(1920, () => {
       const resStr = JSON.stringify({ ok: true, mode: 'frontend_demo', email: simProf.email, api_key: maskKey(simKey) }, null, 2);
@@ -1682,9 +2054,9 @@
       if (lastBar) lastBar.success += 1;
       if (!state.adapters.some((a) => a.name === slug)) {
         state.adapters.unshift({
-          name: slug, class_name: `${slug[0].toUpperCase() + slug.slice(1)}Adapter`, tier: 'template',
+          name: slug, class_name: clsName, tier: 'template',
           target_url: urlDisplay, file: `sites/${slug}.py`, lines: 24,
-          code: `"""Generated demo adapter for ${slug}."""\nfrom core.adapter import BaseSiteAdapter\n\nclass ${slug[0].toUpperCase() + slug.slice(1)}Adapter(BaseSiteAdapter):\n    def target_url(self) -> str:\n        return "${urlDisplay}"\n`,
+          code: `"""Generated demo adapter for ${slug}."""\nfrom core.adapter import BaseSiteAdapter\n\nclass ${clsName}(BaseSiteAdapter):\n    def target_url(self) -> str:\n        return "${urlDisplay}"\n`,
         });
       }
 
@@ -1711,9 +2083,13 @@
           input_tokens: sess.input_tokens, output_tokens: sess.output_tokens, total_tokens: sess.input_tokens + sess.output_tokens,
           cache_read_tokens: sess.cache_read_tokens, last_tok_s: 164.8, last_ttft_ms: 380,
         };
+        const thinkZh = `已探测 ${urlDisplay} 并完成单线程模拟试跑验收，产出示例账号 ${simProf.email}。`;
+        const thinkEn = `Probed ${urlDisplay} and completed single-thread simulated verification; generated demo account ${simProf.email}.`;
         const asstMsg = {
           id: `m_a_${Date.now()}`, role: 'assistant', model: 'deepseek-chat', content: fullReply,
-          thinking: `已探测 ${urlDisplay} 并完成单线程模拟试跑验收，产出示例账号 ${simProf.email}。`,
+          _i18n_content: [fullReplyZh, fullReplyEn],
+          thinking: L(thinkZh, thinkEn),
+          _i18n_thinking: [thinkZh, thinkEn],
           metrics: { model: 'deepseek-chat', input_tokens: 1840, output_tokens: 460, cache_read_tokens: 1480, cache_hit_pct: 80, tok_s: 164.8, ttft_ms: 380, latency_ms: 2800 },
           ts: nowDateTime(),
         };
@@ -1732,8 +2108,10 @@
         });
         sess.status = 'done';
         state.activeAgentSid = '';
-        pushAgentEvent(sess, { type: 'plan', plan_steps: sess.plan_steps, steps: sess.plan_steps });
-        pushAgentEvent(sess, { type: 'assistant_msg', message: asstMsg, content: fullReply, model: 'deepseek-chat', metrics: asstMsg.metrics });
+        const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
+        const viewMsg = viewAgentMessage(asstMsg);
+        pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
+        pushAgentEvent(sess, { type: 'assistant_msg', message: viewMsg, content: viewMsg.content, model: 'deepseek-chat', metrics: asstMsg.metrics });
         pushAgentEvent(sess, { type: 'usage', usage: sess.usage, ...sess.usage });
         pushAgentEvent(sess, { type: 'status', status: 'done' });
       });
@@ -1743,18 +2121,24 @@
   // ==================== Studio API Dispatcher ====================
   async function handleApi(method, path, searchParams, body) {
     // 1. Meta & Dashboard
-    if (method === 'GET' && path === '/api/console/meta') return jsonResponse(state.meta);
+    if (method === 'GET' && path === '/api/console/meta') {
+      return jsonResponse({
+        ...state.meta,
+        subtitle: L('开源社区工作台', 'Open-Source Workbench'),
+      });
+    }
 
     if (method === 'GET' && path === '/api/dashboard') {
-      const validKeys = state.accounts.filter((a) => a.has_key);
+      const viewedAccounts = state.accounts.map(viewAccount);
+      const validKeys = viewedAccounts.filter((a) => a.has_key);
       const keyDist = {};
-      for (const a of state.accounts) keyDist[a.kind] = (keyDist[a.kind] || 0) + 1;
+      for (const a of viewedAccounts) keyDist[a.kind] = (keyDist[a.kind] || 0) + 1;
       const todayBar = state.dailyTrend[state.dailyTrend.length - 1] || { success: 0, failed: 0 };
       return jsonResponse({
         kpi: {
           projects_total: state.adapters.length,
           active_jobs: state.activeJobId ? 1 : 0,
-          total_ok: state.accounts.length,
+          total_ok: viewedAccounts.length,
           valid_keys: validKeys.length,
           retriable_count: 2,
           dead_count: 1,
@@ -1767,14 +2151,14 @@
         key_distribution: keyDist,
         top_projects: state.adapters.map((ad) => ({
           project: ad.name,
-          ok_total: state.accounts.filter((a) => a.project === ad.name).length,
+          ok_total: viewedAccounts.filter((a) => a.project === ad.name).length,
           valid_keys: validKeys.filter((a) => a.project === ad.name).length,
           retriable: ad.name === 'novaapi' ? 1 : 0,
           dead: 0,
         })),
         all_projects: state.adapters.map((a) => a.name),
         recent_jobs: state.jobs.slice(0, 8).map(jobSummary),
-        recent_accounts: state.accounts.slice(0, 8).map((a) => ({
+        recent_accounts: viewedAccounts.slice(0, 8).map((a) => ({
           project: a.project, email: a.email, has_key: a.has_key, kind: a.kind,
           masked_key: maskKey(a.credential), credential: a.credential, created_at: a.created_at,
         })),
@@ -1788,18 +2172,20 @@
         checked_at: nowTime(),
         summary: { total: 6, online: 5, offline: 0, all_core_ready: true },
         services: [
-          { id: 'doc_py', name: 'Python 运行时', category: '核心依赖', endpoint: 'Python 3.12.8', status: 'online', latency_ms: 2, recoverable: false, metrics: {}, detail: '满足 Python >= 3.10 要求（演示模拟）' },
-          { id: 'doc_pw', name: 'Playwright / Patchright 内核', category: '核心依赖', endpoint: 'patchright 1.52', status: 'online', latency_ms: 8, recoverable: false, metrics: {}, detail: '零 Runtime.enable 隐匿内核就绪' },
-          { id: 'doc_ch', name: '原生 Chrome 浏览器通道', category: '核心依赖', endpoint: 'Chrome 134', status: 'online', latency_ms: 12, recoverable: false, metrics: {}, detail: '环境自洽通道可用' },
-          { id: 'doc_cv', name: 'OpenCV 离线视觉算子', category: '核心依赖', endpoint: 'cv2 4.10', status: 'online', latency_ms: 5, recoverable: false, metrics: {}, detail: '双通 Canny 缺口匹配通过自检' },
-          { id: 'doc_geo', name: '6 套跨分辨率视窗预设', category: '工作区', endpoint: 'window_geometry.json', status: 'online', latency_ms: 1, recoverable: false, metrics: {}, detail: `已载入 ${state.geometry.screen_resolution || '1920x1080'} 预设` },
-          { id: 'doc_demo', name: '纯前端在线演示沙箱', category: '运行模式', endpoint: 'Browser Mock', status: 'degraded', latency_ms: 0, recoverable: false, metrics: {}, detail: '当前为浏览器内置 Mock 演示；克隆 GitHub 仓库本地运行 python main.py --web 启用真实引擎' },
+          { id: 'doc_py', name: L('Python 运行时', 'Python Runtime'), category: L('核心依赖', 'Core Dependency'), endpoint: 'Python 3.12.8', status: 'online', latency_ms: 2, recoverable: false, metrics: {}, detail: L('满足 Python >= 3.10 要求（演示模拟）', 'Meets Python >= 3.10 requirement (Demo)') },
+          { id: 'doc_pw', name: L('Playwright / Patchright 内核', 'Playwright / Patchright Engine'), category: L('核心依赖', 'Core Dependency'), endpoint: 'patchright 1.52', status: 'online', latency_ms: 8, recoverable: false, metrics: {}, detail: L('零 Runtime.enable 隐匿内核就绪', 'Zero Runtime.enable stealth engine ready') },
+          { id: 'doc_ch', name: L('原生 Chrome 浏览器通道', 'Native Chrome Browser Channel'), category: L('核心依赖', 'Core Dependency'), endpoint: 'Chrome 134', status: 'online', latency_ms: 12, recoverable: false, metrics: {}, detail: L('环境自洽通道可用', 'Stealth-consistent Chrome channel ready') },
+          { id: 'doc_cv', name: L('OpenCV 离线视觉算子', 'OpenCV Offline Vision Engine'), category: L('核心依赖', 'Core Dependency'), endpoint: 'cv2 4.10', status: 'online', latency_ms: 5, recoverable: false, metrics: {}, detail: L('双通 Canny 缺口匹配通过自检', 'Dual-pass Canny gap matching self-check passed') },
+          { id: 'doc_geo', name: L('6 套跨分辨率视窗预设', '6 Cross-Resolution Window Presets'), category: L('工作区', 'Workspace'), endpoint: 'window_geometry.json', status: 'online', latency_ms: 1, recoverable: false, metrics: {}, detail: L(`已载入 ${state.geometry.screen_resolution || '1920x1080'} 预设`, `Loaded ${state.geometry.screen_resolution || '1920x1080'} preset`) },
+          { id: 'doc_demo', name: L('纯前端在线演示沙箱', 'Pure-Frontend Live Demo Sandbox'), category: L('运行模式', 'Runtime Mode'), endpoint: 'Browser Mock', status: 'degraded', latency_ms: 0, recoverable: false, metrics: {}, detail: L('当前为浏览器内置 Mock 演示；克隆 GitHub 仓库本地运行 python main.py --web 启用真实引擎', 'Running browser-side mock demo; clone GitHub repo and run python main.py --web locally for the real engine') },
         ],
       });
     }
 
     // 3. Fleet & Jobs
     if (method === 'GET' && path === '/api/fleet') {
+      const snapTurnstileNow = getSnapTurnstile();
+      const snap429Now = getSnap429();
       const projects = state.adapters.map((ad, idx) => ({
         project: ad.name,
         target_url: ad.target_url,
@@ -1811,13 +2197,18 @@
         retriable_count: idx < 2 ? 1 : 0,
         dead_count: 0,
         unknown_count: 0,
-        top_reasons: idx === 1 ? [{ reason: 'Turnstile challenge timeout', count: 1 }] : idx === 0 ? [{ reason: 'HTTP 429 rate limit', count: 1 }] : [],
+        top_reasons:
+          idx === 1
+            ? [{ reason: L('Turnstile 人机校验超时', 'Turnstile challenge timeout'), count: 1 }]
+            : idx === 0
+              ? [{ reason: L('HTTP 429 频控限流', 'HTTP 429 rate limit'), count: 1 }]
+              : [],
         metrics: { count: Math.max(1, state.accounts.filter((a) => a.project === ad.name).length), success_rate: 0.92, avg_duration_s: 11.2 },
         recent_errors:
           ad.name === 'novaapi'
-            ? [{ dir: 'fail_novaapi_turnstile', reason: 'Turnstile challenge timeout after 25s', has_screenshot: true, screenshot_url: snapTurnstile }]
+            ? [{ dir: 'fail_novaapi_turnstile', reason: L('Turnstile 人机校验 25s 超时', 'Turnstile challenge timeout after 25s'), has_screenshot: true, screenshot_url: snapTurnstileNow }]
             : ad.name === 'acmespeech'
-              ? [{ dir: 'fail_acmespeech_429', reason: 'HTTP 429 Too Many Requests: IP rate limit', has_screenshot: true, screenshot_url: snap429 }]
+              ? [{ dir: 'fail_acmespeech_429', reason: L('HTTP 429 Too Many Requests: 出口 IP 频控限流', 'HTTP 429 Too Many Requests: IP rate limit'), has_screenshot: true, screenshot_url: snap429Now }]
               : [],
       }));
       return jsonResponse({ projects, total: projects.length });
@@ -1827,11 +2218,11 @@
     const mFlAct = path.match(/^\/api\/fleet\/([^/]+)\/activity$/);
     if (method === 'GET' && mFlAct) {
       const proj = decodeURIComponent(mFlAct[1]);
-      const rows = state.accounts.filter((a) => a.project === proj);
+      const rows = state.accounts.filter((a) => a.project === proj).map(viewAccount);
       return jsonResponse({
         project: proj, ok_total: rows.length, valid_keys: rows.filter((a) => a.has_key).length,
         recent_accounts: rows.map((a) => ({ ...a, masked_key: maskKey(a.credential) })),
-        recent_failures: proj === 'novaapi' ? [{ line: `${todayStr} 19:42 | Turnstile challenge timeout`, category: 'soft' }] : [],
+        recent_failures: proj === 'novaapi' ? [{ line: L(`${todayStr} 19:42 | Turnstile 人机校验超时`, `${todayStr} 19:42 | Turnstile challenge timeout`), category: 'soft' }] : [],
         has_layout: true, notify_enabled: false, notify_platform: '',
       });
     }
@@ -1845,9 +2236,10 @@
 
     // 4. Assets (Keys Vault & Accounts Ledger)
     if (method === 'GET' && path === '/api/keys/vault') {
-      const items = state.accounts.filter((a) => a.has_key).map((a) => ({
+      const items = state.accounts.filter((a) => a.has_key).map(viewAccount).map((a) => ({
         project: a.project, email: a.email, password: a.password, key: a.credential,
-        masked_key: maskKey(a.credential), kind: a.kind, created_at: a.created_at, status: 'valid', detail: '演示样例（格式有效）',
+        masked_key: maskKey(a.credential), kind: a.kind, created_at: a.created_at, status: 'valid',
+        detail: L('演示样例（格式有效）', 'Demo sample (valid format)'),
       }));
       const by_project = {}, by_kind = {};
       for (const it of items) {
@@ -1862,7 +2254,7 @@
         ok: true,
         results: keys.map((k) => ({
           key: k.key || k, project: k.project || 'community', status: 'valid',
-          detail: '[演示模拟] HTTP 200 · 模型列表可用 · 延迟 138ms',
+          detail: L('[演示模拟] HTTP 200 · 模型列表可用 · 延迟 138ms', '[Demo Mode] HTTP 200 · Models endpoint ready · Latency 138ms'),
         })),
       });
     }
@@ -1882,13 +2274,14 @@
       return jsonResponse({ ok: true, removed: before - state.accounts.length, skipped_projects: [] });
     }
     if (method === 'GET' && path === '/api/accounts/ledger') {
+      const items = state.accounts.map(viewAccount);
       const by_project = {};
       let with_key = 0;
-      for (const a of state.accounts) {
+      for (const a of items) {
         if (a.has_key) with_key += 1;
         by_project[a.project] = (by_project[a.project] || 0) + 1;
       }
-      return jsonResponse({ total: state.accounts.length, with_key, without_key: state.accounts.length - with_key, by_project, items: state.accounts });
+      return jsonResponse({ total: items.length, with_key, without_key: items.length - with_key, by_project, items });
     }
     if (method === 'POST' && path === '/api/accounts/delete') {
       const rmIds = new Set((body?.items || []).map((x) => x.id));
@@ -1899,7 +2292,7 @@
     }
     if (method === 'POST' && path === '/api/accounts/export') {
       const fmt = String(body?.format || 'csv').toLowerCase();
-      const rows = state.accounts;
+      const rows = state.accounts.map(viewAccount);
       if (fmt === 'json') return jsonResponse({ ok: true, filename: 'registerhub_demo_accounts.json', content: JSON.stringify(rows, null, 2) });
       if (fmt === 'txt') {
         const txt = rows.map((r) => (r.credential ? `${r.email}----${r.password}----${r.project}----${r.credential}` : `${r.email}----${r.password}----${r.project}`)).join('\n');
@@ -1921,14 +2314,16 @@
     }
     if (method === 'GET' && path === '/api/services/ip-score/current') {
       return jsonResponse({
-        ok: true, ip: '198.51.100.42', score: 96, grade: 'S', ip_type: '住宅宽带 (Residential)', residential: true,
+        ok: true, ip: '198.51.100.42', score: 96, grade: 'S',
+        ip_type: L('住宅宽带 (Residential)', 'Residential ISP'), residential: true,
         asn: 'AS7922', country: 'United States', region: 'California', city: 'San Jose',
-        isp: 'Comcast Cable Communications (演示样例)', abuser_score: 0.001, latency_ms: 82, cached: true,
-        verdict: '极高纯净度原生住宅出口 · 适用于高敏站点注册（前端模拟数据）',
+        isp: L('Comcast Cable Communications (演示样例)', 'Comcast Cable Communications (Demo Sample)'),
+        abuser_score: 0.001, latency_ms: 82, cached: true,
+        verdict: L('极高纯净度原生住宅出口 · 适用于高敏站点注册（前端模拟数据）', 'Ultra-clean native residential exit · Ideal for strict signups (Frontend Demo)'),
         factors: [
-          { label: '原生住宅 ISP', delta: 0, tone: 'emerald' },
-          { label: '无黑名单 / Tor 标记', delta: 0, tone: 'emerald' },
-          { label: '低历史滥用分', delta: -4, tone: 'neutral' },
+          { label: L('原生住宅 ISP', 'Native Residential ISP'), delta: 0, tone: 'emerald' },
+          { label: L('无黑名单 / Tor 标记', 'No Blacklist / Tor Flags'), delta: 0, tone: 'emerald' },
+          { label: L('低历史滥用分', 'Low Historical Abuse Score'), delta: -4, tone: 'neutral' },
         ],
       });
     }
@@ -1937,18 +2332,26 @@
       if (ip === '1.1.1.1' || ip === '8.8.8.8') {
         const cf = ip === '1.1.1.1';
         return jsonResponse({
-          ok: true, ip, score: 68, grade: 'B', ip_type: '机房 / Anycast', residential: false,
+          ok: true, ip, score: 68, grade: 'B', ip_type: L('机房 / Anycast', 'Datacenter / Anycast'), residential: false,
           asn: cf ? 'AS13335' : 'AS15169', country: 'United States', region: 'California', city: cf ? 'San Francisco' : 'Mountain View',
           isp: cf ? 'Cloudflare, Inc.' : 'Google LLC', abuser_score: 0.14, latency_ms: 24, cached: false,
-          verdict: '公共机房段 IP，高敏站点易触发额外人机验证',
-          factors: [{ label: '机房 ASN 段', delta: -22, tone: 'amber' }, { label: 'Anycast 任播段', delta: -10, tone: 'amber' }],
+          verdict: L('公共机房段 IP，高敏站点易触发额外人机验证', 'Public datacenter IP range; likely to trigger extra anti-bot challenges'),
+          factors: [
+            { label: L('机房 ASN 段', 'Datacenter ASN'), delta: -22, tone: 'amber' },
+            { label: L('Anycast 任播段', 'Anycast Range'), delta: -10, tone: 'amber' },
+          ],
         });
       }
       return jsonResponse({
-        ok: true, ip: ip || '198.51.100.42', score: 94, grade: 'S', ip_type: '住宅宽带 (Residential)', residential: true,
-        asn: 'AS7018', country: 'United States', region: 'Texas', city: 'Austin', isp: 'AT&T Residential Fiber (演示模拟)',
-        abuser_score: 0.002, latency_ms: 76, cached: false, verdict: '高纯净度住宅出口 · 推荐作为注册出口',
-        factors: [{ label: '住宅宽带属性', delta: 0, tone: 'emerald' }, { label: '无代理特征', delta: 0, tone: 'emerald' }],
+        ok: true, ip: ip || '198.51.100.42', score: 94, grade: 'S', ip_type: L('住宅宽带 (Residential)', 'Residential ISP'), residential: true,
+        asn: 'AS7018', country: 'United States', region: 'Texas', city: 'Austin',
+        isp: L('AT&T Residential Fiber (演示模拟)', 'AT&T Residential Fiber (Demo)'),
+        abuser_score: 0.002, latency_ms: 76, cached: false,
+        verdict: L('高纯净度住宅出口 · 推荐作为注册出口', 'High-purity residential exit · Recommended for registration'),
+        factors: [
+          { label: L('住宅宽带属性', 'Residential Broadband'), delta: 0, tone: 'emerald' },
+          { label: L('无代理特征', 'No Proxy Signals'), delta: 0, tone: 'emerald' },
+        ],
       });
     }
     if (method === 'POST' && path === '/api/services/ip-score/batch') {
@@ -1957,16 +2360,18 @@
         ok: true, total: items.length,
         results: items.slice(0, 10).map((it, i) => ({
           ok: true, ip: String(it), score: i % 2 === 0 ? 94 : 68, grade: i % 2 === 0 ? 'S' : 'B',
-          ip_type: i % 2 === 0 ? '住宅宽带' : '机房', residential: i % 2 === 0, asn: i % 2 === 0 ? 'AS7922' : 'AS13335',
-          country: 'United States', city: 'San Jose', latency_ms: 60 + i * 18, verdict: i % 2 === 0 ? '纯净住宅' : '机房段',
+          ip_type: i % 2 === 0 ? L('住宅宽带', 'Residential') : L('机房', 'Datacenter'),
+          residential: i % 2 === 0, asn: i % 2 === 0 ? 'AS7922' : 'AS13335',
+          country: 'United States', city: 'San Jose', latency_ms: 60 + i * 18,
+          verdict: i % 2 === 0 ? L('纯净住宅', 'Clean Residential') : L('机房段', 'Datacenter Range'),
         })),
       });
     }
     if (method === 'POST' && path === '/api/services/test-proxy') {
-      return jsonResponse({ ok: true, status_code: 200, latency_ms: 118, body: '{"ip":"198.51.100.42"} (演示模拟)' });
+      return jsonResponse({ ok: true, status_code: 200, latency_ms: 118, body: L('{"ip":"198.51.100.42"} (演示模拟)', '{"ip":"198.51.100.42"} (Demo Mode)') });
     }
     if (method === 'POST' && path === '/api/services/test-mail') {
-      return jsonResponse({ ok: true, inbox_messages: 12, latency_ms: 165, detail: 'IMAP BODY.PEEK[] 模拟测试成功' });
+      return jsonResponse({ ok: true, inbox_messages: 12, latency_ms: 165, detail: L('IMAP BODY.PEEK[] 模拟测试成功', 'IMAP BODY.PEEK[] simulated test succeeded') });
     }
 
     // 5b. Built-in Mail Pool (/api/mail/builtin/*)
@@ -1985,10 +2390,10 @@
       return { total: state.builtinMail.length, valid, unknown, dead, leased, available: Math.max(0, valid - leased), by_protocol, by_provider };
     };
     const MAIL_FORMATS = [
-      { id: 'auto', label: '智能无脑混合识别（推荐）', example: 'user@outlook.com----Pass123----client_id----refresh_token' },
-      { id: 'outlook_4col', label: 'Outlook OAuth2 四段', example: 'user@outlook.com----Pass123----9e5f94bc-...----M.C519_...' },
-      { id: 'icloud_link', label: 'iCloud 接码链接', example: 'user@icloud.com----https://mail-link.example/check?id=...' },
-      { id: 'imap_plain', label: '通用 IMAP 账号', example: 'user@example.org----app_password----imap.example.org----993' },
+      { id: 'auto', label: L('智能无脑混合识别（推荐）', 'Smart Auto-Detect Mixed Format (Recommended)'), example: 'user@outlook.com----Pass123----client_id----refresh_token' },
+      { id: 'outlook_4col', label: L('Outlook OAuth2 四段', 'Outlook OAuth2 (4-Field)'), example: 'user@outlook.com----Pass123----9e5f94bc-...----M.C519_...' },
+      { id: 'icloud_link', label: L('iCloud 接码链接', 'iCloud Verification Link'), example: 'user@icloud.com----https://mail-link.example/check?id=...' },
+      { id: 'imap_plain', label: L('通用 IMAP 账号', 'Generic IMAP Account'), example: 'user@example.org----app_password----imap.example.org----993' },
     ];
     if (method === 'GET' && path === '/api/mail/builtin/accounts') {
       const st = (searchParams.get('status') || 'all').toLowerCase();
@@ -2010,7 +2415,7 @@
         const isIc = line.includes('http://') || line.includes('https://') || em.includes('icloud');
         const isOut = !isIc && (em.includes('outlook') || em.includes('hotmail') || parts.length >= 4);
         const kind = isIc ? 'icloud_link' : isOut ? 'outlook_oauth' : 'imap';
-        const label = isIc ? 'iCloud 接码链接' : isOut ? 'Outlook OAuth2' : '通用 IMAP';
+        const label = isIc ? L('iCloud 接码链接', 'iCloud Verification Link') : isOut ? 'Outlook OAuth2' : L('通用 IMAP', 'Generic IMAP');
         summary[label] = (summary[label] || 0) + 1;
         preview.push({ email: em.toLowerCase(), provider_kind: kind, detected_label: label, client_id: isOut ? '9e5f94bc-demo' : '', refresh_token_masked: isOut ? 'M.C519...demo' : '', link_url_masked: isIc ? 'https://mail-link.example/...demo' : '', has_password: parts.length >= 2, imap_host: isOut ? 'outlook.office365.com' : 'imap.example.org' });
       }
@@ -2115,12 +2520,12 @@
       };
     };
     const RES_PRESETS = [
-      { id: 'proxylane', label: 'ProxyLane（推荐）', template: '{user}_c_{country}_s_{session}', placeholder: 'http://api_user:password@us.gw.proxylane.dev:10000', hint: '支持 us / eu / asia.gw.proxylane.dev:10000（HTTP 浏览器与协议全兼容），流量永不过期', url: 'https://proxylane.dev/go/registerhub-app', url_label: '前往 ProxyLane 官网' },
-      { id: 'smartproxy', label: 'Smartproxy / Decodo', template: '{user}-country-{country}-session-{session}', placeholder: 'http://base_user:password@gate.smartproxy.com:7000', hint: '用户名格式：user-country-us-session-xxxx' },
-      { id: 'iproyal', label: 'IPRoyal', template: '{user}_country-{country}_session-{session}', placeholder: 'http://base_user:password@geo.iproyal.com:12321', hint: '用户名格式：user_country-us_session-xxxx' },
-      { id: 'oxylabs', label: 'Oxylabs', template: 'customer-{user}-cc-{country}-sessid-{session}', placeholder: 'http://base_user:password@pr.oxylabs.io:7777', hint: '用户名格式：customer-user-cc-us-sessid-xxxx' },
-      { id: 'brightdata', label: 'Bright Data', template: '{user}-country-{country}-session-{session}', placeholder: 'http://brd-customer-xxx-zone-residential:password@brd.superproxy.io:33335', hint: '用户名格式：brd-customer-xxx-zone-residential-country-us-session-xxxx' },
-      { id: 'custom', label: '自定义模板（含 {session} 占位符）', template: '{user}-session-{session}', placeholder: 'http://base_user:password@gateway.example.com:8000', hint: '支持 {user}、{country}、{session} 占位符' },
+      { id: 'proxylane', label: L('ProxyLane（推荐）', 'ProxyLane (Recommended)'), template: '{user}_c_{country}_s_{session}', placeholder: 'http://api_user:password@us.gw.proxylane.dev:10000', hint: L('支持 us / eu / asia.gw.proxylane.dev:10000（HTTP 浏览器与协议全兼容），流量永不过期', 'Supports us / eu / asia.gw.proxylane.dev:10000 (full HTTP browser & protocol compatibility), non-expiring traffic'), url: 'https://proxylane.dev/go/registerhub-app', url_label: L('前往 ProxyLane 官网', 'Visit ProxyLane Website') },
+      { id: 'smartproxy', label: 'Smartproxy / Decodo', template: '{user}-country-{country}-session-{session}', placeholder: 'http://base_user:password@gate.smartproxy.com:7000', hint: L('用户名格式：user-country-us-session-xxxx', 'Username format: user-country-us-session-xxxx') },
+      { id: 'iproyal', label: 'IPRoyal', template: '{user}_country-{country}_session-{session}', placeholder: 'http://base_user:password@geo.iproyal.com:12321', hint: L('用户名格式：user_country-us_session-xxxx', 'Username format: user_country-us_session-xxxx') },
+      { id: 'oxylabs', label: 'Oxylabs', template: 'customer-{user}-cc-{country}-sessid-{session}', placeholder: 'http://base_user:password@pr.oxylabs.io:7777', hint: L('用户名格式：customer-user-cc-us-sessid-xxxx', 'Username format: customer-user-cc-us-sessid-xxxx') },
+      { id: 'brightdata', label: 'Bright Data', template: '{user}-country-{country}-session-{session}', placeholder: 'http://brd-customer-xxx-zone-residential:password@brd.superproxy.io:33335', hint: L('用户名格式：brd-customer-xxx-zone-residential-country-us-session-xxxx', 'Username format: brd-customer-xxx-zone-residential-country-us-session-xxxx') },
+      { id: 'custom', label: L('自定义模板（含 {session} 占位符）', 'Custom Template (with {session} placeholder)'), template: '{user}-session-{session}', placeholder: 'http://base_user:password@gateway.example.com:8000', hint: L('支持 {user}、{country}、{session} 占位符', 'Supports {user}, {country}, {session} placeholders') },
     ];
     const parseDemoProxyLine = (rawLine, defaultScheme = 'http') => {
       const s = String(rawLine || '').trim();
@@ -2151,15 +2556,15 @@
       const maskedUrl = `${scheme}://${hasAuth ? '***@' : ''}${host}:${port}`;
       return { scheme, host, port, hasAuth, browserCompatible, maskedUrl };
     };
-    const DEMO_KERNEL = { running: false, binary_exists: false, binary_label: '社区版不含订阅内核', pid: 0, subscription_count: 0, node_count: 0, available_nodes: 0, started_at: 0, last_error: '' };
+    const DEMO_KERNEL = { running: false, binary_exists: false, binary_label: L('社区版不含订阅内核', 'Community Edition excludes subscription kernel'), pid: 0, subscription_count: 0, node_count: 0, available_nodes: 0, started_at: 0, last_error: '' };
     if (method === 'GET' && path === '/api/proxies/builtin/presets') {
       return jsonResponse({ presets: RES_PRESETS });
     }
     if (method === 'GET' && path === '/api/proxies/builtin/entries') {
-      return jsonResponse({ items: state.builtinProxies, sources: state.builtinProxySources, stats: calcProxyStats(), presets: RES_PRESETS, kernel: DEMO_KERNEL });
+      return jsonResponse({ items: state.builtinProxies.map(viewProxyEntry), sources: state.builtinProxySources.map(viewProxySource), stats: calcProxyStats(), presets: RES_PRESETS, kernel: DEMO_KERNEL });
     }
     if (method === 'GET' && path === '/api/proxies/builtin/sources') {
-      return jsonResponse({ sources: state.builtinProxySources, kernel: DEMO_KERNEL, stats: calcProxyStats() });
+      return jsonResponse({ sources: state.builtinProxySources.map(viewProxySource), kernel: DEMO_KERNEL, stats: calcProxyStats() });
     }
     if (method === 'POST' && path === '/api/proxies/builtin/import') {
       const scheme = String(body?.default_scheme || 'http');
@@ -2183,11 +2588,11 @@
       const presetMeta = RES_PRESETS.find((p) => p.id === presetId) || RES_PRESETS[0];
       const tpl = String(body?.session_template || presetMeta.template || '').trim();
       if (!tpl.includes('{session}')) {
-        return jsonResponse({ error: '住宅代理用户名模板必须包含 {session} 占位符' }, 400);
+        return jsonResponse({ error: L('住宅代理用户名模板必须包含 {session} 占位符', 'Residential proxy username template must contain {session} placeholder') }, 400);
       }
       const parsed = parseDemoProxyLine(gwUrl, 'http');
       const cc = String(body?.country || 'US').trim().toUpperCase() || 'US';
-      const cleanPresetLabel = String(presetMeta.label || presetId).replace(/[（(]推荐[）)]/g, '').trim();
+      const cleanPresetLabel = String(presetMeta.label || presetId).replace(/[（(](?:推荐|Recommended)[）)]/gi, '').trim();
       const label = String(body?.label || '').trim() || `${cleanPresetLabel} (${cc})`;
       const entry = {
         id: state.builtinProxySeq++, kind: 'residential_gateway', label, scheme: parsed.scheme, host: parsed.host, port: parsed.port,
@@ -2197,7 +2602,7 @@
         score: 100, grade: 'S', latency_ms: randInt(110, 220), last_checked_at: Math.floor(Date.now() / 1000), last_error: '',
       };
       state.builtinProxies.unshift(entry);
-      return jsonResponse({ ok: true, entry, stats: calcProxyStats() });
+      return jsonResponse({ ok: true, entry: viewProxyEntry(entry), stats: calcProxyStats() });
     }
     if (method === 'POST' && path === '/api/proxies/builtin/probe') {
       const reqIds = Array.isArray(body?.ids) && body.ids.length ? new Set(body.ids.map(Number)) : null;
@@ -2236,13 +2641,13 @@
     }
     if (method === 'POST' && path === '/api/proxies/builtin/sources') {
       const src = {
-        id: state.builtinProxySourceSeq++, kind: body?.kind || 'api_extract', label: body?.label || '自定义 API 提取源',
+        id: state.builtinProxySourceSeq++, kind: body?.kind || 'api_extract', label: body?.label || L('自定义 API 提取源', 'Custom API Extract Source'),
         masked_url: String(body?.url || '').replace(/([?&](?:key|token|pass|pwd)=)[^&]+/gi, '$1***'),
         default_scheme: body?.default_scheme || 'http', min_available: Number(body?.min_available || 3), ttl_minutes: Number(body?.ttl_minutes || 15),
         enabled: true, last_pulled_at: Math.floor(Date.now() / 1000), last_count: 1, last_error: '', active_entries: 1,
       };
       state.builtinProxySources.unshift(src);
-      return jsonResponse({ ok: true, source: src, sources: state.builtinProxySources, stats: calcProxyStats(), kernel: DEMO_KERNEL });
+      return jsonResponse({ ok: true, source: viewProxySource(src), sources: state.builtinProxySources.map(viewProxySource), stats: calcProxyStats(), kernel: DEMO_KERNEL });
     }
     const mPxSrc = path.match(/^\/api\/proxies\/builtin\/sources\/(\d+)(?:\/(toggle|pull))?$/);
     if (mPxSrc) {
@@ -2251,23 +2656,24 @@
       const src = state.builtinProxySources.find((s) => s.id === sid);
       if (method === 'DELETE' && !act) {
         state.builtinProxySources = state.builtinProxySources.filter((s) => s.id !== sid);
-        return jsonResponse({ ok: true, sources: state.builtinProxySources, stats: calcProxyStats(), kernel: DEMO_KERNEL });
+        return jsonResponse({ ok: true, sources: state.builtinProxySources.map(viewProxySource), stats: calcProxyStats(), kernel: DEMO_KERNEL });
       }
       if (method === 'POST' && act === 'toggle' && src) {
         src.enabled = Boolean(body?.enabled);
-        return jsonResponse({ ok: true, sources: state.builtinProxySources, stats: calcProxyStats(), kernel: DEMO_KERNEL });
+        return jsonResponse({ ok: true, sources: state.builtinProxySources.map(viewProxySource), stats: calcProxyStats(), kernel: DEMO_KERNEL });
       }
       if (method === 'POST' && act === 'pull' && src) {
         src.last_pulled_at = Math.floor(Date.now() / 1000);
         src.last_count = 1;
+        const srcLabel = viewProxySource(src).label;
         state.builtinProxies.unshift({
-          id: state.builtinProxySeq++, kind: 'api_extract', label: `${src.label} #${state.builtinProxySeq}`, scheme: src.default_scheme || 'http',
+          id: state.builtinProxySeq++, kind: 'api_extract', label: `${srcLabel} #${state.builtinProxySeq}`, scheme: src.default_scheme || 'http',
           host: `192.0.2.${randInt(10, 240)}`, port: randInt(20000, 29000), masked_url: `http://192.0.2.${randInt(10, 240)}:23008`,
           has_auth: false, preset: '', session_template: '', country: 'US', source_id: sid, expires_at: Math.floor(Date.now() / 1000) + src.ttl_minutes * 60,
           enabled: true, available: true, browser_compatible: true, exit_ip: `192.0.2.${randInt(10, 240)}`, residential: true, score: 94, grade: 'S',
           latency_ms: randInt(130, 240), last_checked_at: Math.floor(Date.now() / 1000), last_error: '',
         });
-        return jsonResponse({ ok: true, pulled: 1, sources: state.builtinProxySources, stats: calcProxyStats(), kernel: DEMO_KERNEL });
+        return jsonResponse({ ok: true, pulled: 1, sources: state.builtinProxySources.map(viewProxySource), stats: calcProxyStats(), kernel: DEMO_KERNEL });
       }
     }
 
@@ -2331,7 +2737,7 @@
       if (method === 'GET') return jsonResponse({ ok: true, name: ad.name, file: ad.file, code: ad.code });
       if (method === 'POST' || method === 'PUT') {
         const nextCode = String(body?.code || '');
-        if (!nextCode.trim()) return jsonResponse({ error: '代码内容不能为空' }, 400);
+        if (!nextCode.trim()) return jsonResponse({ error: L('代码内容不能为空', 'Code content cannot be empty') }, 400);
         ad.code = nextCode;
         ad.lines = nextCode.split('\n').length;
         return jsonResponse({ ok: true, name: ad.name, file: ad.file, lines: ad.lines });
@@ -2343,7 +2749,7 @@
     }
     if (method === 'POST' && path === '/api/scaffold') {
       const slug = String(body?.site_name || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
-      if (!slug) return jsonResponse({ success: false, ok: false, error: '请输入站点代号' }, 400);
+      if (!slug) return jsonResponse({ success: false, ok: false, error: L('请输入站点代号', 'Please enter a site slug') }, 400);
       const url = String(body?.url || '').trim() || `https://${slug}.example.com/signup`;
       const cls = slug.split('_').filter(Boolean).map((s) => s[0].toUpperCase() + s.slice(1)).join('') + 'Adapter';
       const code = `"""${cls} (Generated in Demo Mode)."""\nfrom core.adapter import BaseSiteAdapter\n\nclass ${cls}(BaseSiteAdapter):\n    def target_url(self) -> str:\n        return "${url}"\n`;
@@ -2354,12 +2760,12 @@
     }
 
     // 8. Layout
-    if (method === 'GET' && path === '/api/layout/presets') return jsonResponse(state.geometry);
+    if (method === 'GET' && path === '/api/layout/presets') return jsonResponse(viewGeometry(state.geometry));
     if (method === 'POST' && path === '/api/layout/auto') {
       if (body?.quad_mode) state.geometry.quad_mode = body.quad_mode;
       if (body?.hex_mode) state.geometry.hex_mode = body.hex_mode;
       state.geometry.calibrated_at = nowDateTime();
-      return jsonResponse({ ok: true, geometry: state.geometry });
+      return jsonResponse({ ok: true, geometry: viewGeometry(state.geometry) });
     }
     if (method === 'POST' && path === '/api/layout/update') {
       const pk = String(body?.preset_key || 'single');
@@ -2375,13 +2781,25 @@
       const block = map[pk];
       if (block?.slots) for (const s of block.slots) s.zoom = Number(z.toFixed(2));
       state.geometry.calibrated_at = nowDateTime();
-      return jsonResponse({ ok: true, geometry: state.geometry });
+      return jsonResponse({ ok: true, geometry: viewGeometry(state.geometry) });
     }
     if (method === 'POST' && path === '/api/layout/calibrate') {
-      return jsonResponse({ ok: true, message: `[演示模式] 真机交互标定 (-c ${body?.concurrency || 1}) 需在本地运行 python main.py --web 启动本机 Chrome` });
+      return jsonResponse({
+        ok: true,
+        message: L(
+          `[演示模式] 真机交互标定 (-c ${body?.concurrency || 1}) 需在本地运行 python main.py --web 启动本机 Chrome`,
+          `[Demo Mode] Interactive calibration (-c ${body?.concurrency || 1}) requires running python main.py --web locally with Chrome`
+        ),
+      });
     }
     if (method === 'POST' && path === '/api/layout/demo') {
-      return jsonResponse({ ok: true, message: '[演示模式] 直接点击上方 6 个预设标签，即可实时体验平滑形变与槽位联动' });
+      return jsonResponse({
+        ok: true,
+        message: L(
+          '[演示模式] 直接点击上方 6 个预设标签，即可实时体验平滑形变与槽位联动',
+          '[Demo Mode] Click any of the 6 preset tabs above to preview smooth window morphing & slot synchronization live'
+        ),
+      });
     }
 
     // 9. Settings
@@ -2393,38 +2811,39 @@
 
     // 10. AI Engine (LLM Profiles & Agent Config)
     if (method === 'GET' && path === '/api/llm/profiles') {
+      const demoChName = L('DeepSeek V4.1 (演示通道)', 'DeepSeek V4.1 (Demo Channel)');
       return jsonResponse({
         active_id: state.activeLlmId,
         active_profile_id: state.activeLlmId,
-        profiles: state.llmProfiles,
+        profiles: state.llmProfiles.map(viewLlmProfile),
         pool: { enabled: false },
         recent_calls: [
-          { id: 'c1', ts: `${todayStr} 20:05:32`, profile_name: 'DeepSeek V4.1 (演示通道)', model: 'deepseek-chat', ok: true, status_code: 200, latency_ms: 5200, input_tokens: 4820, output_tokens: 1140, cache_read_tokens: 3900, cache_hit_pct: 81, tok_s: 158.4, ttft_ms: 420 },
-          { id: 'c2', ts: `${todayStr} 18:30:29`, profile_name: 'DeepSeek V4.1 (演示通道)', model: 'deepseek-chat', ok: true, status_code: 200, latency_ms: 4100, input_tokens: 3190, output_tokens: 740, cache_read_tokens: 2400, cache_hit_pct: 75, tok_s: 142.1, ttft_ms: 390 },
+          { id: 'c1', ts: `${todayStr} 20:05:32`, profile_name: demoChName, model: 'deepseek-chat', ok: true, status_code: 200, latency_ms: 5200, input_tokens: 4820, output_tokens: 1140, cache_read_tokens: 3900, cache_hit_pct: 81, tok_s: 158.4, ttft_ms: 420 },
+          { id: 'c2', ts: `${todayStr} 18:30:29`, profile_name: demoChName, model: 'deepseek-chat', ok: true, status_code: 200, latency_ms: 4100, input_tokens: 3190, output_tokens: 740, cache_read_tokens: 2400, cache_hit_pct: 75, tok_s: 142.1, ttft_ms: 390 },
         ],
       });
     }
     if (method === 'POST' && path === '/api/llm/profiles') {
       const np = {
-        id: `prof_${randHex(5)}`, name: body?.name || '自定义渠道', format: body?.format || 'openai',
+        id: `prof_${randHex(5)}`, name: body?.name || L('自定义渠道', 'Custom Channel'), format: body?.format || 'openai',
         model: body?.model || 'gpt-4o-mini', base_url: body?.base_url || 'https://api.openai.com/v1',
         api_key_hint: maskKey(body?.api_key || 'sk-demo-12345678'), has_key: true, max_tokens: Number(body?.max_tokens || 4096),
         max_tokens_field: body?.max_tokens_field || 'max_tokens', temperature: Number(body?.temperature ?? 0.2),
         priority: state.llmProfiles.length + 1, reasoning_effort: 'none', active: false, enabled: true, health: { status: 'ok', state: 'ok' },
       };
       state.llmProfiles.push(np);
-      return jsonResponse({ ok: true, profile: np });
+      return jsonResponse({ ok: true, profile: viewLlmProfile(np) });
     }
     const mProfProbeReason = path.match(/^\/api\/llm\/profiles\/([^/]+)\/probe-reasoning$/);
     if (method === 'POST' && mProfProbeReason) {
       const pid = decodeURIComponent(mProfProbeReason[1]);
       const prof = state.llmProfiles.find((p) => p.id === pid);
-      if (!prof) return jsonResponse({ ok: false, error: `供应商不存在: ${pid}` }, 404);
+      if (!prof) return jsonResponse({ ok: false, error: L(`供应商不存在: ${pid}`, `Provider not found: ${pid}`) }, 404);
       const targetModel = String(body?.model || prof.model || 'gpt-5.4-mini').trim();
       const force = Boolean(body?.force);
       prof.model_reasoning_caps = prof.model_reasoning_caps || {};
       if (!force && prof.model_reasoning_caps[targetModel]) {
-        return jsonResponse({ ok: true, cached: true, profile_id: pid, model: targetModel, capability: prof.model_reasoning_caps[targetModel] });
+        return jsonResponse({ ok: true, cached: true, profile_id: pid, model: targetModel, capability: viewReasoningCap(prof.model_reasoning_caps[targetModel]) });
       }
       const ml = targetModel.toLowerCase();
       const nowSec = Math.floor(Date.now() / 1000);
@@ -2433,21 +2852,27 @@
         cap = {
           status: 'verified', mode: 'graded', control_type: 'levels', vendor: 'openai',
           supported_levels: ['off', 'low', 'medium', 'high', 'xhigh', 'max'], rejected_levels: [],
-          wire_style: 'reasoning_effort', summary: '实测分档生效（low→max: 24→96 tok · 演示模拟）',
+          wire_style: 'reasoning_effort',
+          summary: '实测分档生效（low→max: 24→96 tok · 演示模拟）',
+          _i18n_summary: ['实测分档生效（low→max: 24→96 tok · 演示模拟）', 'Verified graded levels (low→max: 24→96 tok · Demo)'],
           samples: {}, probed_at: nowSec,
         };
       } else if (/claude-opus-4-6|claude-opus-4\.6/.test(ml)) {
         cap = {
           status: 'verified', mode: 'graded', control_type: 'levels', vendor: 'anthropic',
           supported_levels: ['off', 'low', 'medium', 'high', 'max'], rejected_levels: [],
-          wire_style: 'reasoning_effort', summary: '实测分档生效（low→max: 28→88 tok · 演示模拟）',
+          wire_style: 'reasoning_effort',
+          summary: '实测分档生效（low→max: 28→88 tok · 演示模拟）',
+          _i18n_summary: ['实测分档生效（low→max: 28→88 tok · 演示模拟）', 'Verified graded levels (low→max: 28→88 tok · Demo)'],
           samples: {}, probed_at: nowSec,
         };
       } else if (/claude-(sonnet|haiku|opus)/.test(ml)) {
         cap = {
           status: 'verified', mode: 'toggle', control_type: 'levels', vendor: 'anthropic',
           supported_levels: ['off', 'low', 'medium', 'high'], rejected_levels: [],
-          wire_style: 'reasoning_effort', summary: '实测开关/高档激活思考（low 无思考 → high 触发思考 · 演示模拟）',
+          wire_style: 'reasoning_effort',
+          summary: '实测开关/高档激活思考（low 无思考 → high 触发思考 · 演示模拟）',
+          _i18n_summary: ['实测开关/高档激活思考（low 无思考 → high 触发思考 · 演示模拟）', 'Verified toggle/high thinking (low off → high active · Demo)'],
           samples: {}, probed_at: nowSec,
         };
       } else if (/gemini-2\.5|gemini-3/.test(ml)) {
@@ -2455,42 +2880,50 @@
           status: 'verified', mode: 'graded', control_type: 'levels', vendor: 'google',
           supported_levels: ml.includes('pro') ? ['low', 'medium', 'high'] : ['off', 'low', 'medium', 'high'],
           rejected_levels: [], wire_style: 'reasoning_effort',
-          summary: '实测分档生效（low→high: 18→64 tok · 演示模拟）', samples: {}, probed_at: nowSec,
+          summary: '实测分档生效（low→high: 18→64 tok · 演示模拟）',
+          _i18n_summary: ['实测分档生效（low→high: 18→64 tok · 演示模拟）', 'Verified graded levels (low→high: 18→64 tok · Demo)'],
+          samples: {}, probed_at: nowSec,
         };
       } else if (/deepseek|qwen3|glm-5|glm-4\.5|kimi-k2/.test(ml)) {
         cap = {
           status: 'accepted', mode: 'fixed', control_type: 'toggle',
           vendor: ml.includes('qwen') ? 'qwen' : ml.includes('glm') ? 'zhipu' : 'deepseek',
           supported_levels: ['off', 'on'], rejected_levels: [],
-          wire_style: 'reasoning_effort', summary: '接口接收参数，但当前渠道思考量无变化（固定思考 · 演示模拟）',
+          wire_style: 'reasoning_effort',
+          summary: '接口接收参数，但当前渠道思考量无变化（固定思考 · 演示模拟）',
+          _i18n_summary: ['接口接收参数，但当前渠道思考量无变化（固定思考 · 演示模拟）', 'Parameter accepted; fixed thinking budget on this channel (Demo)'],
           samples: {}, probed_at: nowSec,
         };
       } else if (/^o[134]/.test(ml)) {
         cap = {
           status: 'verified', mode: 'graded', control_type: 'levels', vendor: 'openai',
           supported_levels: ['low', 'medium', 'high'], rejected_levels: [],
-          wire_style: 'reasoning_effort', summary: '实测分档生效（low→high: 20→68 tok · 演示模拟）',
+          wire_style: 'reasoning_effort',
+          summary: '实测分档生效（low→high: 20→68 tok · 演示模拟）',
+          _i18n_summary: ['实测分档生效（low→high: 20→68 tok · 演示模拟）', 'Verified graded levels (low→high: 20→68 tok · Demo)'],
           samples: {}, probed_at: nowSec,
         };
       } else {
         cap = {
           status: 'unsupported', mode: 'rejected', control_type: 'none', vendor: 'openai',
           supported_levels: [], rejected_levels: [], wire_style: 'none',
-          summary: '该模型为非推理模型，无思考档位', samples: {}, probed_at: nowSec,
+          summary: '该模型为非推理模型，无思考档位',
+          _i18n_summary: ['该模型为非推理模型，无思考档位', 'Non-reasoning model; no thinking levels supported'],
+          samples: {}, probed_at: nowSec,
         };
       }
       prof.model_reasoning_caps[targetModel] = cap;
-      return jsonResponse({ ok: true, cached: false, profile_id: pid, model: targetModel, capability: cap });
+      return jsonResponse({ ok: true, cached: false, profile_id: pid, model: targetModel, capability: viewReasoningCap(cap) });
     }
     const mProfExport = path.match(/^\/api\/llm\/profiles\/([^/]+)\/export-credentials$/);
     if (method === 'POST' && mProfExport) {
       const pid = decodeURIComponent(mProfExport[1]);
       const prof = state.llmProfiles.find((p) => p.id === pid);
-      if (!prof) return jsonResponse({ ok: false, error: `供应商不存在: ${pid}` }, 404);
+      if (!prof) return jsonResponse({ ok: false, error: L(`供应商不存在: ${pid}`, `Provider not found: ${pid}`) }, 404);
       const demoKey = 'sk-rh-demo-00000000000000000000000000demo';
       if (body?.key_id) return jsonResponse({ ok: true, id: pid, key_id: body.key_id, key: demoKey });
       return jsonResponse({
-        ok: true, id: pid, name: prof.name, format: prof.format || 'openai',
+        ok: true, id: pid, name: viewLlmProfile(prof).name, format: prof.format || 'openai',
         base_url: prof.base_url, model: prof.model, keys: [demoKey], key_count: 1,
       });
     }
@@ -2498,7 +2931,7 @@
     if (method === 'POST' && mProfKeys) {
       const pid = decodeURIComponent(mProfKeys[1]);
       const prof = state.llmProfiles.find((p) => p.id === pid);
-      if (!prof) return jsonResponse({ ok: false, error: `供应商不存在: ${pid}` }, 404);
+      if (!prof) return jsonResponse({ ok: false, error: L(`供应商不存在: ${pid}`, `Provider not found: ${pid}`) }, 404);
       prof.key_pool = Array.isArray(prof.key_pool) ? prof.key_pool : [];
       const act = String(body?.action || 'add').toLowerCase();
       if (act === 'add') {
@@ -2512,7 +2945,7 @@
       }
       prof.key_count = prof.key_pool.length;
       prof.healthy_key_count = prof.key_pool.length;
-      return jsonResponse({ ok: true, added: 1, removed: 0, profile: prof });
+      return jsonResponse({ ok: true, added: 1, removed: 0, profile: viewLlmProfile(prof) });
     }
     const mProf = path.match(/^\/api\/llm\/profiles\/([^/]+)(?:\/(test|activate))?$/);
     if (mProf) {
@@ -2528,8 +2961,12 @@
       }
       if (method === 'PUT' || method === 'PATCH') {
         const idx = state.llmProfiles.findIndex((p) => p.id === pid);
-        if (idx >= 0) state.llmProfiles[idx] = { ...state.llmProfiles[idx], ...(body || {}) };
-        return jsonResponse({ ok: true, profile: state.llmProfiles[idx] });
+        if (idx >= 0) {
+          const next = { ...state.llmProfiles[idx], ...(body || {}) };
+          if (body && body.name !== undefined) delete next._i18n_name;
+          state.llmProfiles[idx] = next;
+        }
+        return jsonResponse({ ok: true, profile: viewLlmProfile(state.llmProfiles[idx]) });
       }
       if (method === 'DELETE') {
         state.llmProfiles = state.llmProfiles.filter((p) => p.id !== pid);
@@ -2544,37 +2981,51 @@
     }
     if (method === 'GET' && path === '/api/llm/calls') {
       const lim = Math.max(1, Math.min(500, Number(searchParams.get('limit') || 200)));
-      return jsonResponse({ ok: true, calls: state.llmCalls.slice(0, lim), total: state.llmCalls.length });
+      return jsonResponse({ ok: true, calls: state.llmCalls.slice(0, lim).map(viewLlmCall), total: state.llmCalls.length });
     }
     const mCallId = path.match(/^\/api\/llm\/calls\/([^/]+)$/);
     if (method === 'GET' && mCallId) {
       const cid = decodeURIComponent(mCallId[1]);
       const hit = state.llmCalls.find((c) => c.id === cid);
       if (!hit) return jsonResponse({ ok: false, error: 'Call log not found' }, 404);
-      return jsonResponse({ ok: true, call: hit });
+      return jsonResponse({ ok: true, call: viewLlmCall(hit) });
     }
     if (method === 'GET' && path === '/api/llm/magpie/status') return jsonResponse({ available: false, providers: [] });
 
     if (method === 'GET' && path === '/api/agent/config') {
       return jsonResponse({
-        agent: state.agentConfig, available_tools: state.availableTools, skills: state.agentSkills, guard_rules: [], approvals: [],
+        agent: viewAgentConfig(state.agentConfig),
+        available_tools: getAvailableTools(),
+        skills: state.agentSkills.map(viewSkill),
+        guard_rules: [],
+        approvals: [],
       });
     }
     if ((method === 'PUT' || method === 'POST') && path === '/api/agent/config') {
       const src = body?.agent || body || {};
-      state.agentConfig = { ...state.agentConfig, ...src };
-      return jsonResponse({ ok: true, agent: state.agentConfig });
+      const next = { ...state.agentConfig, ...src };
+      if (src.name !== undefined) delete next._i18n_name;
+      if (src.description !== undefined) delete next._i18n_description;
+      if (src.system_prompt !== undefined) delete next._i18n_system_prompt;
+      state.agentConfig = next;
+      return jsonResponse({ ok: true, agent: viewAgentConfig(state.agentConfig) });
     }
     const mSkill = path.match(/^\/api\/agent\/skills\/([^/]+)$/);
     if (mSkill) {
       const skid = decodeURIComponent(mSkill[1]);
       const sk = state.agentSkills.find((x) => x.id === skid || x.name === skid);
       if (!sk) return jsonResponse({ error: 'Skill not found' }, 404);
-      if (method === 'GET') return jsonResponse({ ok: true, skill: sk, content: sk.content });
+      if (method === 'GET') {
+        const vs = viewSkill(sk);
+        return jsonResponse({ ok: true, skill: vs, content: vs.content });
+      }
       if (method === 'PUT' || method === 'POST') {
-        if (typeof body?.content === 'string') sk.content = body.content;
+        if (typeof body?.content === 'string') {
+          delete sk._i18n_content;
+          sk.content = body.content;
+        }
         if (typeof body?.enabled === 'boolean') sk.enabled = body.enabled;
-        return jsonResponse({ ok: true, skill: sk });
+        return jsonResponse({ ok: true, skill: viewSkill(sk) });
       }
     }
 
@@ -2586,8 +3037,11 @@
       const sid = `ag_demo_${randHex(6)}`;
       const activeProf = state.llmProfiles.find((p) => p.id === (body?.llm_profile_id || state.activeLlmId)) || state.llmProfiles[0];
       const mod = String(body?.llm_model || activeProf?.model || 'gpt-5.4-mini');
+      const idxNum = state.agentSessions.length + 1;
       const s = {
-        id: sid, title: body?.title || `新注册任务会话 ${state.agentSessions.length + 1}`,
+        id: sid,
+        title: body?.title || L(`新注册任务会话 ${idxNum}`, `New Signup Session ${idxNum}`),
+        ...(body?.title ? {} : { _i18n_title: [`新注册任务会话 ${idxNum}`, `New Signup Session ${idxNum}`] }),
         status: 'idle', target_url: body?.target_url || '', llm_profile_id: body?.llm_profile_id || state.activeLlmId,
         llm_model: mod, llm_reasoning_effort: String(body?.llm_reasoning_effort || ''), model: mod,
         steps_count: 0, input_tokens: 0, output_tokens: 0,
@@ -2595,14 +3049,14 @@
         plan_steps: [], usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 }, messages: [], events: [],
       };
       state.agentSessions.unshift(s);
-      return jsonResponse({ ok: true, session: s });
+      return jsonResponse({ ok: true, session: viewAgentSession(s) });
     }
     if (method === 'POST' && path === '/api/agent/sessions/import-handoff') {
       const md = String(body?.markdown || '').trim();
-      if (!md) return jsonResponse({ ok: false, error: '接力单内容不能为空' }, 400);
+      if (!md) return jsonResponse({ ok: false, error: L('接力单内容不能为空', 'Handoff markdown cannot be empty') }, 400);
       const mTitle = md.match(/^#\s+(.+)$/m);
       const mUrl = md.match(/https?:\/\/[^\s)>'"]+/);
-      const title = mTitle ? mTitle[1].slice(0, 60) : '导入的接力会话 (Demo)';
+      const title = mTitle ? mTitle[1].slice(0, 60) : L('导入的接力会话 (Demo)', 'Imported Handoff Session (Demo)');
       const url = mUrl ? mUrl[0] : 'https://example.com/signup';
       const sid = `ag_handoff_${randHex(5)}`;
       const s = {
@@ -2611,16 +3065,16 @@
         llm_model: body?.llm_model || 'gpt-5.4-mini', llm_reasoning_effort: '', model: body?.llm_model || 'gpt-5.4-mini',
         steps_count: 0, input_tokens: 0, output_tokens: 0, last_seq: 1,
         created_at: nowDateTime().slice(0, 16), updated_at: nowDateTime().slice(0, 16),
-        plan_steps: [{ id: 'hp1', title: '按接力单上下文继续推进验证', status: 'pending' }],
+        plan_steps: [{ id: 'hp1', title: L('按接力单上下文继续推进验证', 'Continue verification from imported handoff context'), _i18n_title: ['按接力单上下文继续推进验证', 'Continue verification from imported handoff context'], status: 'pending' }],
         usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
-        messages: [{ id: `m_h_${Date.now()}`, role: 'system', content: '已从脱敏接力单导入会话上下文（纯前端演示）。', ts: nowDateTime() }],
+        messages: [{ id: `m_h_${Date.now()}`, role: 'system', content: L('已从脱敏接力单导入会话上下文（纯前端演示）。', 'Imported session context from redacted handoff note (frontend demo).'), _i18n_content: ['已从脱敏接力单导入会话上下文（纯前端演示）。', 'Imported session context from redacted handoff note (frontend demo).'], ts: nowDateTime() }],
         events: [],
       };
       state.agentSessions.unshift(s);
       return jsonResponse({
-        ok: true, session: s,
+        ok: true, session: viewAgentSession(s),
         parsed: { is_handoff: true, source_edition: 'community', status: 'in_progress', site_slug: 'demo_handoff', target_url: url, has_adapter_code: md.includes('```python'), suggested_title: title },
-        initial_prompt: '请基于导入的接力单继续推进。', started: false,
+        initial_prompt: L('请基于导入的接力单继续推进。', 'Please continue based on the imported handoff note.'), started: false,
       });
     }
     const mAgBase = path.match(/^\/api\/agent\/sessions\/([^/]+)$/);
@@ -2629,10 +3083,13 @@
       const idx = state.agentSessions.findIndex((x) => x.id === sid);
       if (idx < 0) return jsonResponse({ error: 'Not found' }, 404);
       const sess = state.agentSessions[idx];
-      if (method === 'GET') return jsonResponse({ ok: true, session: sess });
+      if (method === 'GET') return jsonResponse({ ok: true, session: viewAgentSession(sess) });
       if (method === 'PATCH') {
         let switched = false;
-        if (body?.title) sess.title = String(body.title).slice(0, 80);
+        if (body?.title) {
+          delete sess._i18n_title;
+          sess.title = String(body.title).slice(0, 80);
+        }
         if (body?.llm_profile_id !== undefined) {
           const nextP = body.llm_profile_id === '__follow_global__' ? state.activeLlmId : String(body.llm_profile_id || '');
           if (nextP !== sess.llm_profile_id) { sess.llm_profile_id = nextP; switched = true; }
@@ -2660,23 +3117,24 @@
     if (method === 'POST' && mAgShare) {
       const sess = state.agentSessions.find((x) => x.id === decodeURIComponent(mAgShare[1]));
       if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      const vs = viewAgentSession(sess);
       const incCode = body?.include_code !== false;
       const md = [
-        `# RegisterHub 脱敏接力单 · ${sess.title}`,
+        L(`# RegisterHub 脱敏接力单 · ${vs.title}`, `# RegisterHub Redacted Handoff · ${vs.title}`),
         '',
-        `- 来源版本：community (Online Demo)`,
-        `- 目标入口：${sess.target_url || 'https://console.acmespeech.example.com/signup'}`,
-        `- 当前状态：已跑通（示例演示）`,
+        L('- 来源版本：community (Online Demo)', '- Source Edition: community (Online Demo)'),
+        L(`- 目标入口：${vs.target_url || 'https://console.acmespeech.example.com/signup'}`, `- Target URL: ${vs.target_url || 'https://console.acmespeech.example.com/signup'}`),
+        L('- 当前状态：已跑通（示例演示）', '- Status: Passed (Demo Simulation)'),
         '',
-        '## 关键发现与协议链路',
-        '- 表单选择器：`#email` / `#new-password` / `button[type="submit"]`',
-        '- 认证与提 Key：邮件 6 位 OTP 校验后走 REST 接口直接签发 API Key',
-        ...(incCode ? ['', '## 适配器代码快照（已脱敏）', '```python', 'class AcmeSpeechAdapter(BaseSiteAdapter):', '    target_url = "https://console.acmespeech.example.com/signup"', '```'] : []),
+        L('## 关键发现与协议链路', '## Key Findings & Protocol Flow'),
+        L('- 表单选择器：`#email` / `#new-password` / `button[type="submit"]`', '- Form Selectors: `#email` / `#new-password` / `button[type="submit"]`'),
+        L('- 认证与提 Key：邮件 6 位 OTP 校验后走 REST 接口直接签发 API Key', '- Auth & Key Minting: Verify 6-digit email OTP, then mint API Key directly via REST'),
+        ...(incCode ? ['', L('## 适配器代码快照（已脱敏）', '## Adapter Code Snapshot (Redacted)'), '```python', 'class AcmeSpeechAdapter(BaseSiteAdapter):', '    target_url = "https://console.acmespeech.example.com/signup"', '```'] : []),
       ].join('\n');
       return jsonResponse({
         ok: true, markdown: md, filename: `${sess.id}.handoff.md`,
-        status: 'passed', status_label: '已跑通', site_slug: 'acmespeech',
-        target_url: sess.target_url || '', title: sess.title,
+        status: 'passed', status_label: L('已跑通', 'Passed'), site_slug: 'acmespeech',
+        target_url: sess.target_url || '', title: vs.title,
         adapter_file: 'sites/acmespeech.py', has_adapter_code: incCode,
         llm_refined: Boolean(body?.use_llm_refine),
         redaction_stats: { secrets: 2, emails: 1, proxies: 0, paths: 0, accounts: 1, total: 4 },
@@ -2690,7 +3148,7 @@
       if (!sess) return jsonResponse({ error: 'Not found' }, 404);
       const content = String(body?.content || body?.message || '').trim();
       const targetUrl = String(body?.target_url || '').trim();
-      if (!content) return jsonResponse({ error: '请输入指令' }, 400);
+      if (!content) return jsonResponse({ error: L('请输入指令', 'Please enter an instruction') }, 400);
       startSimulatedAgentTurn(sess, content, targetUrl);
       return jsonResponse({ ok: true, session: agentSummary(sess) });
     }
@@ -2703,7 +3161,7 @@
       if (sess && sess.status === 'running') {
         sess.status = 'stopped';
         state.activeAgentSid = '';
-        pushAgentEvent(sess, { type: 'status', status: 'stopped', error: '用户已手动停止模拟执行' });
+        pushAgentEvent(sess, { type: 'status', status: 'stopped', error: L('用户已手动停止模拟执行', 'Simulated execution stopped by user') });
       }
       return jsonResponse({ ok: true, status: 'stopped' });
     }
@@ -2719,13 +3177,17 @@
     if (method === 'GET' && mAgExp) {
       const sess = state.agentSessions.find((x) => x.id === decodeURIComponent(mAgExp[1]));
       if (!sess) return jsonResponse({ error: 'Not found' }, 404);
-      const md = [`# ${sess.title}`, '', ...sess.messages.map((m) => `## ${m.role}\n${m.content || m.tool_result || ''}\n`)].join('\n');
+      const vs = viewAgentSession(sess);
+      const md = [`# ${vs.title}`, '', ...vs.messages.map((m) => `## ${m.role}\n${m.content || m.tool_result || ''}\n`)].join('\n');
       return jsonResponse({ ok: true, filename: `${sess.id}.md`, markdown: md });
     }
     const mAgBtw = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-question\/stream$/);
     if (method === 'POST' && mAgBtw) {
       const q = String(body?.question || '');
-      const answer = `关于「${q}」：当前为纯前端静态演示站，展示与 Studio 一致的 \`/btw\` 旁路答疑流式交互；本地运行后将连接真实大模型上下文解答。`;
+      const answer = L(
+        `关于「${q}」：当前为纯前端静态演示站，展示与 Studio 一致的 \`/btw\` 旁路答疑流式交互；本地运行后将连接真实大模型上下文解答。`,
+        `Regarding "${q}": this is a pure-frontend static demo showcasing Studio's \`/btw\` side-question streaming flow. Run locally to query your real LLM with live session context.`
+      );
       const encoder = new TextEncoder();
       const stream = new ReadableStream({
         start(controller) {
