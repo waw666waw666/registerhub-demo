@@ -494,7 +494,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.4.0',
+      version: '1.5.0',
       features: {
         fleet: true,
         materials: false,
@@ -816,6 +816,9 @@
     const { _i18n_title, ...rest } = s;
     return {
       ...rest,
+      pinned: Boolean(rest.pinned),
+      archived: Boolean(rest.archived),
+      tags: Array.isArray(rest.tags) ? [...rest.tags] : [],
       title: _i18n_title ? L(_i18n_title[0], _i18n_title[1]) : rest.title,
       plan_steps: Array.isArray(rest.plan_steps) ? rest.plan_steps.map(viewAgentPlanStep) : [],
       messages: Array.isArray(rest.messages) ? rest.messages.map(viewAgentMessage) : [],
@@ -828,6 +831,9 @@
         id: 'ag_demo_acmespeech',
         title: 'AcmeSpeech 示例站表单探测与协议出 Key',
         _i18n_title: ['AcmeSpeech 示例站表单探测与协议出 Key', 'AcmeSpeech Demo Form Probe & Protocol Key Mint'],
+        pinned: true,
+        archived: false,
+        tags: ['rest', 'otp'],
         status: 'done',
         target_url: 'https://console.acmespeech.example.com/signup',
         llm_profile_id: 'community_deepseek',
@@ -1699,6 +1705,9 @@
     return {
       id: s.id,
       title,
+      pinned: Boolean(s.pinned),
+      archived: Boolean(s.archived),
+      tags: Array.isArray(s.tags) ? [...s.tags] : [],
       status: s.status,
       target_url: s.target_url,
       llm_profile_id: s.llm_profile_id,
@@ -1990,7 +1999,14 @@
       pushAgentEvent(sess, { type: 'tool_start', call_id: cid1, tool_call_id: cid1, tool_name: 'probe_url', name: 'probe_url', args: tm.tool_args });
     });
     schedule(1180, () => {
-      const resObj = { url: urlDisplay, detected_count: 4, signals: ['SPA Controlled Form', 'Email OTP Flow'], selectors: { email: 'input[type="email"]', password: 'input[type="password"]', submit: 'button[type="submit"]' } };
+      const resObj = {
+        url: urlDisplay,
+        detected_count: 4,
+        signals: ['SPA Controlled Form', 'Email OTP Flow'],
+        captcha_visibility: {},
+        route_advice: { lane: 'fast', captcha_policy: 'none', summary: '快通道（低阻常规站）：可直接抓取注册接口并复用标准协议底座快速验证。', pre_checks: [] },
+        selectors: { email: 'input[type="email"]', password: 'input[type="password"]', submit: 'button[type="submit"]' },
+      };
       const resStr = JSON.stringify(resObj, null, 2);
       const tm = sess.messages.find((m) => m.tool_call_id === cid1);
       if (tm) { tm.status = 'done'; tm.ok = true; tm.duration_ms = 640; tm.tool_result = resStr; }
@@ -3031,7 +3047,28 @@
 
     // 11. Agent Sessions
     if (method === 'GET' && path === '/api/agent/sessions') {
-      return jsonResponse({ sessions: state.agentSessions.map(agentSummary), active_session_id: state.activeAgentSid });
+      const qVal = String(searchParams.get('q') || '').trim().toLowerCase();
+      const sortBy = String(searchParams.get('sort_by') || 'updated_at').trim().toLowerCase();
+      const incArch = !['0', 'false', 'no'].includes(String(searchParams.get('include_archived') ?? '1').trim().toLowerCase());
+      let list = state.agentSessions.map(agentSummary);
+      if (!incArch) list = list.filter((it) => !it.archived);
+      if (qVal) {
+        list = list.filter((it) =>
+          String(it.title || '').toLowerCase().includes(qVal) ||
+          String(it.target_url || '').toLowerCase().includes(qVal) ||
+          String(it.id || '').toLowerCase().includes(qVal) ||
+          (it.tags || []).some((tg) => String(tg || '').toLowerCase().includes(qVal))
+        );
+      }
+      list.sort((a, b) => {
+        const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+        if (pinDiff !== 0) return pinDiff;
+        if (sortBy === 'steps_count' || sortBy === 'message_count') {
+          return Number(b[sortBy] || 0) - Number(a[sortBy] || 0);
+        }
+        return String(b[sortBy] || b.updated_at || '').localeCompare(String(a[sortBy] || a.updated_at || ''));
+      });
+      return jsonResponse({ sessions: list, active_session_id: state.activeAgentSid });
     }
     if (method === 'POST' && path === '/api/agent/sessions') {
       const sid = `ag_demo_${randHex(6)}`;
@@ -3042,6 +3079,9 @@
         id: sid,
         title: body?.title || L(`新注册任务会话 ${idxNum}`, `New Signup Session ${idxNum}`),
         ...(body?.title ? {} : { _i18n_title: [`新注册任务会话 ${idxNum}`, `New Signup Session ${idxNum}`] }),
+        pinned: false,
+        archived: false,
+        tags: [],
         status: 'idle', target_url: body?.target_url || '', llm_profile_id: body?.llm_profile_id || state.activeLlmId,
         llm_model: mod, llm_reasoning_effort: String(body?.llm_reasoning_effort || ''), model: mod,
         steps_count: 0, input_tokens: 0, output_tokens: 0,
@@ -3106,12 +3146,67 @@
         }
         if (body?.target_url !== undefined) sess.target_url = String(body.target_url || '').trim();
         if (body?.pinned !== undefined) sess.pinned = Boolean(body.pinned);
+        if (body?.archived !== undefined) sess.archived = Boolean(body.archived);
+        if (Array.isArray(body?.tags)) sess.tags = body.tags.map((t) => String(t || '').trim().slice(0, 32)).filter(Boolean).slice(0, 8);
         return jsonResponse({ ok: true, session: agentSummary(sess) });
       }
       if (method === 'DELETE') {
         state.agentSessions.splice(idx, 1);
         return jsonResponse({ ok: true });
       }
+    }
+    const mAgFork = path.match(/^\/api\/agent\/sessions\/([^/]+)\/fork$/);
+    if (method === 'POST' && mAgFork) {
+      const sid = decodeURIComponent(mAgFork[1]);
+      const orig = state.agentSessions.find((x) => x.id === sid);
+      if (!orig) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      const mid = String(body?.message_id || '').trim();
+      let newMsgs = (orig.messages || []).map((m) => JSON.parse(JSON.stringify(m)));
+      if (mid) {
+        const mIdx = newMsgs.findIndex((m) => m.id === mid);
+        if (mIdx < 0) return jsonResponse({ ok: false, error: L('消息不存在', 'Message not found') }, 404);
+        newMsgs = newMsgs.slice(0, mIdx + 1);
+      }
+      const newSid = `ag_fork_${randHex(5)}`;
+      const baseTitle = (orig._i18n_title ? L(orig._i18n_title[0], orig._i18n_title[1]) : orig.title) || 'Demo';
+      const customTitle = String(body?.title || '').trim();
+      const forked = {
+        ...JSON.parse(JSON.stringify(orig)),
+        id: newSid,
+        title: customTitle || `${baseTitle.slice(0, 64)} · ${L('分叉', 'Fork')}`,
+        pinned: false,
+        archived: false,
+        status: 'idle',
+        error: '',
+        messages: newMsgs,
+        events: [],
+        last_seq: 0,
+        steps_count: newMsgs.filter((m) => m.role === 'tool').length,
+        created_at: nowDateTime().slice(0, 16),
+        updated_at: nowDateTime().slice(0, 16),
+      };
+      delete forked._i18n_title;
+      state.agentSessions.unshift(forked);
+      return jsonResponse({ ok: true, session: viewAgentSession(forked) });
+    }
+    const mAgRewind = path.match(/^\/api\/agent\/sessions\/([^/]+)\/rewind$/);
+    if (method === 'POST' && mAgRewind) {
+      const sid = decodeURIComponent(mAgRewind[1]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      if (sess.status === 'running') return jsonResponse({ ok: false, error: L('会话运行中，请先停止', 'Session running') }, 409);
+      const mid = String(body?.message_id || '').trim();
+      const mIdx = (sess.messages || []).findIndex((m) => m.id === mid);
+      if (mIdx < 0) return jsonResponse({ ok: false, error: L('消息不存在', 'Message not found') }, 404);
+      const targetMsg = sess.messages[mIdx];
+      if (targetMsg.role !== 'user') return jsonResponse({ ok: false, error: L('仅支持从用户消息回溯', 'Can only rewind from user message') }, 400);
+      const rewoundText = targetMsg._i18n_content ? L(targetMsg._i18n_content[0], targetMsg._i18n_content[1]) : String(targetMsg.content || '');
+      sess.messages = sess.messages.slice(0, mIdx);
+      sess.steps_count = sess.messages.filter((m) => m.role === 'tool').length;
+      sess.status = 'idle';
+      sess.error = '';
+      sess.updated_at = nowDateTime().slice(0, 16);
+      return jsonResponse({ ok: true, rewound_text: rewoundText, session: viewAgentSession(sess) });
     }
     const mAgShare = path.match(/^\/api\/agent\/sessions\/([^/]+)\/share$/);
     if (method === 'POST' && mAgShare) {
