@@ -494,7 +494,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.5.0',
+      version: '1.6.0',
       features: {
         fleet: true,
         materials: false,
@@ -520,7 +520,7 @@
         ai_agent: true,
         builtin_mail: true,
         builtin_proxies: true,
-        single_thread_only: true,
+        single_thread_only: false,
         demo_mode: true,
         github_url: 'https://github.com/waw666waw666/RegisterHub',
       },
@@ -599,7 +599,7 @@
         id: 'job_demo_103', project: 'acmespeech', adapter: 'acmespeech', status: 'done', pid: 18420, concurrency: 1, count: 1, returncode: 0,
         started_at: `${todayStr} 20:14:09`, duration_s: 11.4,
         logs: [
-          { ts: '20:14:09', level: 'info', text: '[RegisterHub] 启动单线程引擎 · adapter=acmespeech · count=1', _i18n_text: ['[RegisterHub] 启动单线程引擎 · adapter=acmespeech · count=1', '[RegisterHub] Starting single-thread engine · adapter=acmespeech · count=1'] },
+          { ts: '20:14:09', level: 'info', text: '[RegisterHub] 启动并发引擎 · adapter=acmespeech · count=1 · concurrency=1', _i18n_text: ['[RegisterHub] 启动并发引擎 · adapter=acmespeech · count=1 · concurrency=1', '[RegisterHub] Starting concurrent engine · adapter=acmespeech · count=1 · concurrency=1'] },
           { ts: '20:14:10', level: 'info', text: '[Stealth] 启用 patchright 零 Runtime.enable 原生 Chrome 自洽内核', _i18n_text: ['[Stealth] 启用 patchright 零 Runtime.enable 原生 Chrome 自洽内核', '[Stealth] Enabled Patchright zero-Runtime.enable native Chrome stealth engine'] },
           { ts: '20:14:14', level: 'info', text: '[AcmeSpeech] 填表完成并完成模拟人机校验与 6 位 OTP 接码', _i18n_text: ['[AcmeSpeech] 填表完成并完成模拟人机校验与 6 位 OTP 接码', '[AcmeSpeech] Form filled; completed simulated verification and 6-digit email OTP'] },
           { ts: '20:14:20', level: 'ok', text: '[OK] 纯 REST 直出 40 位示例 API Key: ac_demo_9f4a...2d14', _i18n_text: ['[OK] 纯 REST 直出 40 位示例 API Key: ac_demo_9f4a...2d14', '[OK] Minted 40-char sample API Key via REST: ac_demo_9f4a...2d14'] },
@@ -609,7 +609,7 @@
         id: 'job_demo_102', project: 'novaapi', adapter: 'novaapi', status: 'done', pid: 17904, concurrency: 1, count: 1, returncode: 0,
         started_at: `${todayStr} 19:51:33`, duration_s: 8.7,
         logs: [
-          { ts: '19:51:33', level: 'info', text: '[RegisterHub] 启动单线程引擎 · adapter=novaapi · count=1', _i18n_text: ['[RegisterHub] 启动单线程引擎 · adapter=novaapi · count=1', '[RegisterHub] Starting single-thread engine · adapter=novaapi · count=1'] },
+          { ts: '19:51:33', level: 'info', text: '[RegisterHub] 启动并发引擎 · adapter=novaapi · count=1 · concurrency=1', _i18n_text: ['[RegisterHub] 启动并发引擎 · adapter=novaapi · count=1 · concurrency=1', '[RegisterHub] Starting concurrent engine · adapter=novaapi · count=1 · concurrency=1'] },
           { ts: '19:51:38', level: 'info', text: '[NovaAPI] Turnstile 校验放行，提取页面卡片示例 API Key', _i18n_text: ['[NovaAPI] Turnstile 校验放行，提取页面卡片示例 API Key', '[NovaAPI] Turnstile cleared; extracted sample API Key from dashboard card'] },
           { ts: '19:51:41', level: 'ok', text: '[OK] 示例 API Key 落盘: sk-nv-demo-7b2c...d830', _i18n_text: ['[OK] 示例 API Key 落盘: sk-nv-demo-7b2c...d830', '[OK] Sample API Key saved: sk-nv-demo-7b2c...d830'] },
         ],
@@ -618,7 +618,7 @@
         id: 'job_demo_101', project: 'slidersandbox', adapter: 'slidersandbox', status: 'done', pid: 16210, concurrency: 1, count: 1, returncode: 0,
         started_at: `${todayStr} 18:36:12`, duration_s: 13.8,
         logs: [
-          { ts: '18:36:12', level: 'info', text: '[RegisterHub] 启动单线程引擎 · adapter=slidersandbox · count=1', _i18n_text: ['[RegisterHub] 启动单线程引擎 · adapter=slidersandbox · count=1', '[RegisterHub] Starting single-thread engine · adapter=slidersandbox · count=1'] },
+          { ts: '18:36:12', level: 'info', text: '[RegisterHub] 启动并发引擎 · adapter=slidersandbox · count=1 · concurrency=1', _i18n_text: ['[RegisterHub] 启动并发引擎 · adapter=slidersandbox · count=1 · concurrency=1', '[RegisterHub] Starting concurrent engine · adapter=slidersandbox · count=1 · concurrency=1'] },
           { ts: '18:36:16', level: 'info', text: '[Vision] OpenCV 双通 Canny 缺口匹配 x=164px (score=0.941)，三次贝塞尔轨迹拖动', _i18n_text: ['[Vision] OpenCV 双通 Canny 缺口匹配 x=164px (score=0.941)，三次贝塞尔轨迹拖动', '[Vision] OpenCV dual-pass Canny gap match x=164px (score=0.941), cubic Bezier drag'] },
           { ts: '18:36:25', level: 'ok', text: '[OK] 滑块一次通过并完成模拟注册: elena.merc24@example.org', _i18n_text: ['[OK] 滑块一次通过并完成模拟注册: elena.merc24@example.org', '[OK] Slider passed on first try; simulated signup complete: elena.merc24@example.org'] },
         ],
@@ -707,19 +707,19 @@
     usageRows: [],
     llmCalls: [],
     agentConfig: {
-      name: 'RegisterHub 开源单线程 Agent',
-      _i18n_name: ['RegisterHub 开源单线程 Agent', 'RegisterHub Open-Source Single-Thread Agent'],
-      description: '单线程安全自主注册专家：自动探测表单、审查适配器、试跑 1 号并输出结构化排障报告',
+      name: 'RegisterHub 开源并发 Agent',
+      _i18n_name: ['RegisterHub 开源并发 Agent', 'RegisterHub Open-Source Concurrent Agent'],
+      description: '多会话并发自主注册专家：自动探测表单、审查适配器、试跑 1 号并输出结构化排障报告',
       _i18n_description: [
-        '单线程安全自主注册专家：自动探测表单、审查适配器、试跑 1 号并输出结构化排障报告',
-        'Single-thread autonomous registration specialist: auto-probes forms, reviews adapters, runs 1 test signup, and outputs structured diagnostics',
+        '多会话并发自主注册专家：自动探测表单、审查适配器、试跑 1 号并输出结构化排障报告',
+        'Concurrent autonomous registration specialist: auto-probes forms, reviews adapters, runs 1 test signup, and outputs structured diagnostics',
       ],
       llm_profile_id: 'community_deepseek',
       max_steps: 16,
-      system_prompt: '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
+      system_prompt: '你是 RegisterHub 开源社区版（多会话并发模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
       _i18n_system_prompt: [
-        '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
-        'You are the autonomous registration engineer AI Agent for RegisterHub Community Edition (single-thread safe mode).\n1. Call update_plan first to draft a 3-4 step plan;\n2. Use probe_url to inspect forms and anti-bot signals, then write an adapter from sites/_template.py;\n3. Never fabricate success or placeholder credentials; always verify with run_adapter_once.',
+        '你是 RegisterHub 开源社区版（多会话并发模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
+        'You are the autonomous registration engineer AI Agent for RegisterHub Community Edition (concurrent multi-session mode).\n1. Call update_plan first to draft a 3-4 step plan;\n2. Use probe_url to inspect forms and anti-bot signals, then write an adapter from sites/_template.py;\n3. Never fabricate success or placeholder credentials; always verify with run_adapter_once.',
       ],
       enabled_tools: ['update_plan', 'probe_url', 'list_adapters', 'read_adapter', 'write_adapter', 'run_adapter_once', 'read_failures'],
       enabled_skills: [],
@@ -794,7 +794,7 @@
       { name: 'list_adapters', label: L('列出站点适配器', 'List Site Adapters'), description: L('扫描 sites/*.py 全部本地适配器清单', 'Scan all local adapters under sites/*.py'), risk: 'read' },
       { name: 'read_adapter', label: L('读取适配器源码', 'Read Adapter Source'), description: L('安全读取指定 sites/<name>.py 代码', 'Safely read code of a specified sites/<name>.py adapter'), risk: 'read' },
       { name: 'write_adapter', label: L('写入适配器代码', 'Write Adapter Code'), description: L('AST 语法校验与防假成功检查后原子写入 sites/<name>.py', 'Atomically write sites/<name>.py after AST syntax and anti-fake-success checks'), risk: 'write' },
-      { name: 'run_adapter_once', label: L('单线程试跑 1 号', 'Run 1 Test Signup'), description: L('严格单线程执行 1 号实测并返回日志与成号增量', 'Execute a strict single-thread test signup and return logs & account delta'), risk: 'exec' },
+      { name: 'run_adapter_once', label: L('试跑 1 号', 'Run 1 Test Signup'), description: L('执行 1 号实测并返回日志与成号增量', 'Execute a 1-account test signup and return logs & account delta'), risk: 'exec' },
       { name: 'read_failures', label: L('读取失败日志', 'Read Failure Logs'), description: L('读取 results/failed.txt 定位最近报错根因', 'Inspect results/failed.txt to pinpoint recent failure root causes'), risk: 'read' },
     ];
   }
@@ -852,7 +852,7 @@
         plan_steps: [
           { id: 'p1', title: '探测示例注册页 DOM 与人机防护信号', _i18n_title: ['探测示例注册页 DOM 与人机防护信号', 'Probe demo signup DOM & anti-bot signals'], status: 'done' },
           { id: 'p2', title: '审查 sites/acmespeech.py REST 提 Key 逻辑', _i18n_title: ['审查 sites/acmespeech.py REST 提 Key 逻辑', 'Review REST key-minting logic in sites/acmespeech.py'], status: 'done' },
-          { id: 'p3', title: '单线程试跑 1 号验收示例 Key 产出', _i18n_title: ['单线程试跑 1 号验收示例 Key 产出', 'Run 1 single-thread test to verify sample Key output'], status: 'done' },
+          { id: 'p3', title: '试跑 1 号验收示例 Key 产出', _i18n_title: ['试跑 1 号验收示例 Key 产出', 'Run 1 test signup to verify sample Key output'], status: 'done' },
           { id: 'p4', title: '汇总实测报告与导出指引', _i18n_title: ['汇总实测报告与导出指引', 'Summarize verification report & export guide'], status: 'done' },
         ],
         usage: { input_tokens: 4820, output_tokens: 1140, total_tokens: 5960, cache_read_tokens: 3900, last_tok_s: 158.4, last_ttft_ms: 420 },
@@ -1691,7 +1691,7 @@
       adapter: j.adapter,
       status: j.status,
       pid: j.pid,
-      concurrency: 1,
+      concurrency: j.concurrency || 1,
       count: j.count,
       returncode: j.returncode,
       started_at: j.started_at,
@@ -1812,25 +1812,24 @@
     for (const es of Array.from(subs)) es.pushData(payload);
   }
 
-  function startSimulatedJob({ project, site, adapter, count = 1 }) {
-    if (state.activeJobId) {
-      return {
-        ok: false,
-        error: L(`单线程模式已有运行中任务 (${state.activeJobId})`, `Single-thread mode already has a running job (${state.activeJobId})`),
-      };
-    }
+  function runningJobs() {
+    return state.jobs.filter((j) => j.status === 'running');
+  }
+
+  function startSimulatedJob({ project, site, adapter, count = 1, concurrency = 1 }) {
+    // Concurrent mode: any number of simulated jobs may run at once.
     const name = String(project || site || adapter || 'demo').trim();
     const targetAd = state.adapters.find((a) => a.name === name) || state.adapters[0];
     const adName = targetAd ? targetAd.name : name;
     const runs = Math.max(1, Math.min(20, Number(count) || 1));
+    const conc = Math.max(1, Math.min(runs, Number(concurrency) || 1));
     const jid = `job_demo_${state.jobSeq++}`;
     const startMs = Date.now();
     const job = {
       id: jid, project: adName, adapter: adName, status: 'running', pid: randInt(12000, 46000),
-      concurrency: 1, count: runs, returncode: null, started_at: nowDateTime(), duration_s: 0, logs: [],
+      concurrency: conc, count: runs, returncode: null, started_at: nowDateTime(), duration_s: 0, logs: [], timers: [],
     };
     state.jobs.unshift(job);
-    state.activeJobId = jid;
 
     const pushLog = (zhText, enText, level = 'info') => {
       const entry = { ts: nowTime(), level, text: L(zhText, enText), _i18n_text: [zhText, enText] };
@@ -1842,8 +1841,8 @@
     const steps = [
       {
         delay: 160, level: 'info',
-        zh: `[Demo] 启动单线程模拟试跑 · adapter=${adName} · count=${runs} · -c 1`,
-        en: `[Demo] Starting single-thread simulated run · adapter=${adName} · count=${runs} · -c 1`,
+        zh: `[Demo] 启动并发模拟试跑 · adapter=${adName} · count=${runs} · -c ${conc}`,
+        en: `[Demo] Starting concurrent simulated run · adapter=${adName} · count=${runs} · -c ${conc}`,
       },
       {
         delay: 540, level: 'info',
@@ -1882,9 +1881,8 @@
       t += 320;
     }
 
-    state.jobTimers = [];
     for (const s of steps) {
-      state.jobTimers.push(setTimeout(() => {
+      job.timers.push(setTimeout(() => {
         if (job.status !== 'running') return;
         pushLog(s.zh, s.en, s.level);
         if (s.addAcc) {
@@ -1894,12 +1892,11 @@
         }
       }, s.delay));
     }
-    state.jobTimers.push(setTimeout(() => {
+    job.timers.push(setTimeout(() => {
       if (job.status !== 'running') return;
       job.status = 'done';
       job.returncode = 0;
       job.duration_s = Number(((Date.now() - startMs) / 1000).toFixed(1));
-      state.activeJobId = '';
       pushLog(
         `[Demo] 单站试跑模拟完成 · 新增 ${runs} 条模拟账号（纯前端演示）`,
         `[Demo] Simulated run complete · Added ${runs} demo account(s) (frontend demo)`,
@@ -1914,12 +1911,11 @@
   function stopSimulatedJob(jid) {
     const job = state.jobs.find((x) => x.id === jid);
     if (!job) return { ok: false, error: 'Job not found' };
-    state.jobTimers.forEach(clearTimeout);
-    state.jobTimers = [];
+    (job.timers || []).forEach(clearTimeout);
+    job.timers = [];
     if (job.status === 'running') {
       job.status = 'stopped';
       job.returncode = -15;
-      state.activeJobId = '';
       const zh = '[Demo] 已手动停止当前模拟任务';
       const en = '[Demo] Stopped current simulated job manually';
       const entry = { ts: nowTime(), level: 'warn', text: L(zh, en), _i18n_text: [zh, en] };
@@ -2153,7 +2149,7 @@
       return jsonResponse({
         kpi: {
           projects_total: state.adapters.length,
-          active_jobs: state.activeJobId ? 1 : 0,
+          active_jobs: runningJobs().length,
           total_ok: viewedAccounts.length,
           valid_keys: validKeys.length,
           retriable_count: 2,
@@ -2243,8 +2239,13 @@
       });
     }
     if (method === 'GET' && path === '/api/jobs') {
-      const act = state.jobs.find((j) => j.id === state.activeJobId && j.status === 'running') || null;
-      return jsonResponse({ jobs: state.jobs.map(jobSummary), active_job: act ? jobSummary(act) : null });
+      const running = runningJobs();
+      const act = running[0] || null;
+      return jsonResponse({
+        jobs: state.jobs.map(jobSummary),
+        active_job: act ? jobSummary(act) : null,
+        running_jobs: running.map(jobSummary),
+      });
     }
     if (method === 'POST' && path === '/api/jobs/start') return jsonResponse(startSimulatedJob(body || {}));
     const mJobStop = path.match(/^\/api\/jobs\/([^/]+)\/stop$/);
