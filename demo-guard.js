@@ -16,6 +16,7 @@
         if (CARD_RE.test(txt)) {
           el.style.display = 'none';
           el.setAttribute('aria-hidden', 'true');
+          try { el.remove(); } catch (e) {}
         }
       }
     } catch (e) {}
