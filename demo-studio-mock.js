@@ -3,7 +3,7 @@
  * Intercepts window.fetch & window.EventSource for the full AutoRegister Studio
  * (`edition="community"`, `demo_mode=true`) API contract so all panels, 8 themes,
  * real-time streaming Markdown AI Agent, single-thread Runner SSE, 6-preset Window
- * Calibration, HAR parser, RFC 6238 TOTP & Luhn cards run 100% client-side with zero backend.
+ * Calibration, HAR parser, RFC 6238 TOTP runs 100% client-side with zero backend.
  */
 (() => {
   const ORIGINAL_FETCH = window.fetch ? window.fetch.bind(window) : null;
@@ -184,54 +184,6 @@
     const off = mac[19] & 0x0f;
     const bin = ((mac[off] & 0x7f) << 24) | ((mac[off + 1] & 0xff) << 16) | ((mac[off + 2] & 0xff) << 8) | (mac[off + 3] & 0xff);
     return { code: String(bin % 1000000).padStart(6, '0'), period: 30, remaining };
-  }
-
-  // ==================== Real Luhn Card Generator ====================
-  const CARD_SPECS = {
-    visa: { label: 'Visa', prefixes: ['4532', '4556', '4916'], len: 16, cvvLen: 3 },
-    mastercard: { label: 'Mastercard', prefixes: ['5123', '5248', '5425'], len: 16, cvvLen: 3 },
-    amex: { label: 'Amex', prefixes: ['3412', '3714', '3782'], len: 15, cvvLen: 4 },
-    discover: { label: 'Discover', prefixes: ['6011', '6441', '6501'], len: 16, cvvLen: 3 },
-    jcb: { label: 'JCB', prefixes: ['3528', '3539', '3566'], len: 16, cvvLen: 3 },
-  };
-  function luhnComplete(prefix, totalLen) {
-    let digits = String(prefix || '').replace(/\D/g, '').slice(0, totalLen - 1);
-    while (digits.length < totalLen - 1) digits += String(randInt(0, 9));
-    let sum = 0;
-    for (let i = 0; i < digits.length; i += 1) {
-      let d = Number(digits[digits.length - 1 - i]);
-      if (i % 2 === 0) { d *= 2; if (d > 9) d -= 9; }
-      sum += d;
-    }
-    return digits + String((10 - (sum % 10)) % 10);
-  }
-  function generateCards(brand, binPrefix, count = 6) {
-    const key = String(brand || 'visa').toLowerCase();
-    const spec = CARD_SPECS[key] || CARD_SPECS.visa;
-    const cleanBin = String(binPrefix || '').replace(/\D/g, '');
-    const curY = new Date().getFullYear();
-    const names = ['HANNAH CALLAHAN', 'CALEB SORENSEN', 'NADIA DELGADO', 'TREVOR WHITAKER', 'CLAIRE MERCER', 'OWEN FLETCHER'];
-    const out = [];
-    for (let i = 0; i < Math.min(12, Math.max(1, count)); i += 1) {
-      const pfx = cleanBin || pick(spec.prefixes);
-      const num = luhnComplete(pfx, spec.len);
-      const fmt = num.length === 15 ? `${num.slice(0, 4)} ${num.slice(4, 10)} ${num.slice(10)}` : num.replace(/(\d{4})(?=\d)/g, '$1 ');
-      const mm = pad2(randInt(1, 12));
-      const yy = String(curY + randInt(2, 5));
-      const cvv = String(randInt(Math.pow(10, spec.cvvLen - 1), Math.pow(10, spec.cvvLen) - 1));
-      out.push({
-        brand: spec.label,
-        card_number: num,
-        card_number_formatted: fmt,
-        bin_prefix: num.slice(0, 6),
-        exp_month: mm,
-        exp_year: yy,
-        exp_formatted: `${mm}/${yy.slice(-2)}`,
-        cvv,
-        cardholder_name: pick(names),
-      });
-    }
-    return out;
   }
 
   // ==================== High-Diversity Multi-Country Profile Generator ====================
@@ -2733,8 +2685,8 @@
       return jsonResponse({ ok: true, kind, data });
     }
     if (method === 'POST' && path === '/api/tools/card') {
-      const cards = generateCards(body?.brand, body?.bin_prefix, body?.count || 6);
-      return jsonResponse({ ok: true, count: cards.length, cards });
+      // 合规下线：演示站不再生成任何卡号/CVV，算法已从本文件移除。
+      return jsonResponse({ ok: false, removed: true, error: '该工具已移除：出于合规原因，不再提供卡号/CVV 生成' }, 410);
     }
     if (method === 'POST' && path === '/api/tools/totp') {
       const r = computeTotp(body?.secret);
