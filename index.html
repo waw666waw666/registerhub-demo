@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/png" sizes="64x64" href="./favicon-community.png?v=userbolt3" />
-    <link rel="icon" type="image/svg+xml" href="./logo-community.svg?v=userbolt3" />
-    <link rel="shortcut icon" type="image/x-icon" href="./favicon.ico?v=userbolt3" />
-    <title>RegisterHub · 在线交互演示 (Studio UI)</title>
     <meta name="description" content="RegisterHub 开源社区工作台纯前端在线演示：对齐 AutoRegister Studio 6 套主题与实时流式 Markdown AI 对话。" />
     <meta property="og:title" content="RegisterHub · 在线交互演示" />
+    <link rel="icon" type="image/png" sizes="64x64" href="./favicon-community.png?v=20261216b" />
+    <link rel="icon" type="image/svg+xml" href="./logo-community.svg?v=20261216b" />
+    <link rel="shortcut icon" type="image/x-icon" href="./favicon.ico?v=20261216b" />
+    <title>RegisterHub · 在线交互演示 (Studio UI)</title>
     <script>
       (function () {
         try {
@@ -17,8 +17,7 @@
           var doc = document.documentElement;
           if (dark) doc.classList.add('dark');
           doc.style.colorScheme = dark ? 'dark' : 'light';
-          if (!localStorage.getItem('ar_studio_prefs_v1')) { localStorage.setItem('ar_studio_palette', 'mocha'); localStorage.setItem('ar_studio_prefs_v1', JSON.stringify({ theme: 'dark', palette: 'mocha', sidebarStyle: 'inset', density: 'comfortable', sidebarCollapsed: false, autoRefresh: false })); }
-          var pal = localStorage.getItem('ar_studio_palette') || 'mocha';
+          var pal = localStorage.getItem('ar_studio_palette') || 'graphite';
           var rawPrefs = localStorage.getItem('ar_studio_prefs_v1');
           if (rawPrefs) {
             var p = JSON.parse(rawPrefs);
@@ -40,14 +39,14 @@
       })();
     </script>
     <script>window.__RH_STUDIO_DEMO__ = true;</script>
-    <script src="./demo-adapters.js?v=5"></script>
-    <script src="./demo-guard.js?v=1"></script>
-<script src="./demo-studio-mock.js?v=11"></script>
+    <script src="./demo-guard.js?v=3"></script>
+    <script src="./demo-adapters.js?v=7"></script>
+    <script src="./demo-studio-mock.js?v=13"></script>
 
-    <script type="module" crossorigin src="./assets/index-CC1uEr64.js"></script>
+    <script type="module" crossorigin src="./assets/index-DM8wseAp.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/react-DIei6r0b.js">
-    <link rel="modulepreload" crossorigin href="./assets/icons-Bx0N8uC5.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DeCrhnBj.css">
+    <link rel="modulepreload" crossorigin href="./assets/icons-BwIjF6XB.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-BIh0bGgT.css">
   </head>
   <body class="antialiased selection:bg-zinc-800 selection:text-white dark:selection:bg-zinc-200 dark:selection:text-zinc-900">
     <div id="root"></div>
