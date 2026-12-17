@@ -1,32 +1,22 @@
-/* RegisterHub Demo 合规守卫（2026-12-16）
- * 演示站是纯静态前端，没有后端可拦截，因此在这里做三件事：
- *   1) 隐藏工具页里的「Luhn 虚拟卡」入口；
- *   2) 把 #/tools?tab=card 深链重定向到 profile；
- *   3) 兜底拦截 /api/tools/card 请求，返回 410。
+/* RegisterHub Demo 合规守卫（v1.5.7）
+ * 新版 Studio 前端构建已彻底移除卡号/CVV 界面，因此不对 DOM 做任何节点删除，
+ * 避免与 React 协调器冲突触发 NotFoundError: removeChild。
+ * 本守卫仅保留两项无副作用兼容保护：
+ *   1) 将历史深链 #/tools?tab=card 重定向至 #/tools?tab=profile；
+ *   2) 兜底拦截 /api/tools/card 请求，返回 HTTP 410。
  */
 (function () {
-  var CARD_RE = /luhn|虚拟卡|virtual\s*cards?/i;
-
-  function hideCardTab() {
-    try {
-      var nodes = document.querySelectorAll('button,[role="tab"],a,[data-tab]');
-      for (var i = 0; i < nodes.length; i++) {
-        var el = nodes[i];
-        var txt = (el.textContent || '') + ' ' + (el.getAttribute('data-tab') || '') + ' ' + (el.getAttribute('href') || '');
-        if (CARD_RE.test(txt)) {
-          el.style.display = 'none';
-          el.setAttribute('aria-hidden', 'true');
-          try { el.remove(); } catch (e) {}
-        }
-      }
-    } catch (e) {}
-  }
-
   function fixDeepLink() {
     try {
       var h = location.hash || '';
-      if (/tab=card/i.test(h)) {
-        location.replace(h.replace(/tab=card/gi, 'tab=profile'));
+      if (/[?&]tab=card(?:&|$)/i.test(h)) {
+        location.replace(h.replace(/([?&])tab=card(?=&|$)/gi, '$1tab=profile'));
+        return true;
+      }
+      var s = location.search || '';
+      if (/[?&]tab=card(?:&|$)/i.test(s) && /\/tools\b/i.test(location.pathname || '')) {
+        var nextSearch = s.replace(/([?&])tab=card(?=&|$)/gi, '$1tab=profile');
+        history.replaceState(null, '', location.pathname + nextSearch + h);
         return true;
       }
     } catch (e) {}
@@ -41,7 +31,7 @@
         if (url.indexOf('/api/tools/card') !== -1) {
           return Promise.resolve(new Response(
             JSON.stringify({ ok: false, removed: true, error: '该工具已移除：出于合规原因，不再提供卡号/CVV 生成' }),
-            { status: 410, headers: { 'Content-Type': 'application/json' } }
+            { status: 410, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
           ));
         }
       } catch (e) {}
@@ -51,13 +41,7 @@
 
   function boot() {
     fixDeepLink();
-    hideCardTab();
-    try {
-      new MutationObserver(hideCardTab).observe(document.documentElement, { childList: true, subtree: true });
-    } catch (e) {}
-    window.addEventListener('hashchange', function () { fixDeepLink(); hideCardTab(); });
-    setTimeout(hideCardTab, 600);
-    setTimeout(hideCardTab, 1800);
+    window.addEventListener('hashchange', fixDeepLink);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

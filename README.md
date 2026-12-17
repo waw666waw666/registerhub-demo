@@ -1,6 +1,6 @@
-# RegisterHub · 在线交互演示站 (Live Studio UI Demo)
+# RegisterHub · 在线交互演示站 (Live Studio UI Demo · v1.5.7)
 
-> **纯前端零后端静态演示站**，1:1 复刻 [RegisterHub](https://github.com/waw666waw666/RegisterHub) 开源社区版 **Studio 工作台界面**（6 套配色主题含摩卡柔紫、深浅双色、折叠侧栏、`⌘K` 全局命令面板与实时流式 Markdown AI 对话）。  
+> **纯前端零后端静态演示站（对齐开源版 `v1.5.7`）**，1:1 复刻 [RegisterHub](https://github.com/waw666waw666/RegisterHub) 开源社区版 **Studio 工作台界面**（6 套配色主题含摩卡柔紫、深浅双色、折叠侧栏、`⌘K` 全局命令面板与实时流式 Markdown AI 对话）。  
 > 所有 API 与 SSE 流式响应均由浏览器内置 `demo-studio-mock.js` 模拟，不连接真实后端、不发起外部自动化注册请求。
 
 ## 包含的可交互体验
@@ -13,7 +13,7 @@
 - **IP 纯净度**：出口住宅属性与风控打分（单 IP 与批量检测）
 - **站点工坊**：完整预览 6 套 RFC 2606 虚拟示例适配器源码、真实离线 HAR 协议提取与脚手架生成
 - **视窗标定**：6 套跨分辨率无溢出布局（1 / 2 / 4×2 / 6×2）平滑形变画布与防切割缩放滑块
-- **实用工具箱**：多国高熵身份生成、真实 Luhn 虚拟卡号、真实 RFC 6238 TOTP 动态口令
+- **实用工具箱**：多国高熵身份与地址生成、真实 RFC 6238 TOTP 动态口令、四合一扩展资质包（税号 / 手机 / 证件 / 硬件指纹）
 - **AI 引擎 / 服务监控 / 系统设置**：6 套配色皮肤实时切换、OpenAI 兼容接口配置、环境自检探针与单邮箱 IMAP 设置
 
 ## 一键部署方式（零构建步骤）
@@ -31,4 +31,4 @@
 ## 本地真实运行 RegisterHub
 
 如需驱动本机 Chrome / Playwright / OpenCV / 代理与真实大模型，请访问主开源仓库：  
-👉 **[https://github.com/waw666waw666/RegisterHub](https://github.com/waw666waw666/RegisterHub)**
+**[https://github.com/waw666waw666/RegisterHub](https://github.com/waw666waw666/RegisterHub)**

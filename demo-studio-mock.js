@@ -446,7 +446,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.5.0',
+      version: '1.5.7',
       features: {
         fleet: true,
         materials: false,
@@ -463,7 +463,7 @@
         pro_adapters: true,
         adapter_editor: true,
         scheduler: false,
-        proxy_import: false,
+        proxy_import: true,
         accounts: true,
         accounts_delete: true,
         tools: true,
@@ -501,8 +501,13 @@
     ],
     agentSkills: [
       {
-        id: '01_protocol_first', name: '01_protocol_first.md', title: '协议先行与接口嗅探',
+        id: '01_protocol_first', name: '01_protocol_first', path: 'skills/01_protocol_first.md', title: '协议先行与接口嗅探',
         _i18n_title: ['协议先行与接口嗅探', 'Protocol-First & Endpoint Sniffing'],
+        description: '优先通过网络抓包或 JS 分析定位注册与提 Key 的真实 REST 接口，仅在人机校验步骤使用浏览器。',
+        _i18n_description: [
+          '优先通过网络抓包或 JS 分析定位注册与提 Key 的真实 REST 接口，仅在人机校验步骤使用浏览器。',
+          'Prioritize network capture or JS analysis to locate real REST endpoints for signup and key minting.',
+        ],
         enabled: true, size_kb: 1.8,
         content: '# 协议先行与接口嗅探\n\n优先通过网络抓包或 JS 分析定位注册与提 Key 的真实 REST 接口，仅在人机校验步骤使用浏览器。',
         _i18n_content: [
@@ -511,8 +516,13 @@
         ],
       },
       {
-        id: '02_stealth_browser', name: '02_stealth_browser.md', title: '环境自洽与拟人交互',
+        id: '02_stealth_browser', name: '02_stealth_browser', path: 'skills/02_stealth_browser.md', title: '环境自洽与拟人交互',
         _i18n_title: ['环境自洽与拟人交互', 'Stealth Environment & Human-Like Input'],
+        description: '启用原生 Chrome 通道与 patchright 隐匿内核，表单输入走拟人键入与阶段守门员断言。',
+        _i18n_description: [
+          '启用原生 Chrome 通道与 patchright 隐匿内核，表单输入走拟人键入与阶段守门员断言。',
+          'Enable native Chrome channel with Patchright stealth runtime and stage-gate form assertions.',
+        ],
         enabled: true, size_kb: 1.6,
         content: '# 环境自洽与拟人交互\n\n启用原生 Chrome 通道与 patchright 隐匿内核，表单输入走拟人键入与阶段守门员断言。',
         _i18n_content: [
@@ -521,8 +531,13 @@
         ],
       },
       {
-        id: '03_mail_otp', name: '03_mail_otp.md', title: '多通道接码与验证码提取',
+        id: '03_mail_otp', name: '03_mail_otp', path: 'skills/03_mail_otp.md', title: '多通道接码与验证码提取',
         _i18n_title: ['多通道接码与验证码提取', 'Multi-Channel Mail & OTP Extraction'],
+        description: '优先从内置邮箱池（Outlook OAuth2 / iCloud / IMAP）租借邮箱并按时间窗增量拉取 OTP。',
+        _i18n_description: [
+          '优先从内置邮箱池（Outlook OAuth2 / iCloud / IMAP）租借邮箱并按时间窗增量拉取 OTP。',
+          'Lease mailboxes from the built-in mail pool (Outlook OAuth2 / iCloud / IMAP) and poll OTPs incrementally.',
+        ],
         enabled: true, size_kb: 1.4,
         content: '# 多通道接码与验证码提取\n\n优先从内置邮箱池（Outlook OAuth2 / iCloud / IMAP）租借邮箱并按时间窗增量拉取 OTP。',
         _i18n_content: [
@@ -583,7 +598,7 @@
     settings: {
       edition: 'community',
       proxy_mode: 'builtin',
-      proxy_residential_url: 'http://127.0.0.1:7897',
+      proxy_residential_url: 'http://127.0.0.1:7890',
       proxy_cdp_endpoint: '',
       mail_provider: 'builtin',
       mail_hub_api: '',
@@ -594,7 +609,90 @@
       mail_imap_password: '***',
       run_headless: false,
       run_delay_between_s: 0.5,
+      captcha_enable_cv_slider: true,
     },
+    llmPool: {
+      enabled: false,
+      failover: true,
+      cooldown_s: 60,
+      max_failures: 3,
+      strategy: 'priority',
+      record_bodies: true,
+    },
+    llmRetryPolicy: {},
+    fleetErrors: {
+      novaapi: [
+        {
+          dir: 'fail_novaapi_turnstile',
+          reason_zh: 'Turnstile 人机校验 25s 超时',
+          reason_en: 'Turnstile challenge timeout after 25s',
+          url: 'https://portal.nova-api.example.com/signup',
+          selector: 'iframe[src*="challenges.cloudflare.com"]',
+          status_code: 403,
+          snapKind: 'turnstile',
+          time: `${todayStr} 19:42:18`,
+        },
+      ],
+      acmespeech: [
+        {
+          dir: 'fail_acmespeech_429',
+          reason_zh: 'HTTP 429 Too Many Requests: 出口 IP 频控限流',
+          reason_en: 'HTTP 429 Too Many Requests: IP rate limit',
+          url: 'https://console.acmespeech.example.com/api/v1/signup',
+          selector: 'POST /api/v1/signup',
+          status_code: 429,
+          snapKind: '429',
+          time: `${todayStr} 19:15:04`,
+        },
+      ],
+    },
+    guardRules: [
+      {
+        id: 'rule_deny_fake_key',
+        priority: 100,
+        name: '禁止硬编码假占位凭据',
+        _i18n_name: ['禁止硬编码假占位凭据', 'Block Fake Placeholder Credentials'],
+        tool: 'write_adapter',
+        pattern: '["\']api_key["\']\\s*[:=]\\s*["\'](Active|OK|placeholder)["\']',
+        policy: 'deny',
+        enabled: true,
+        description: '拦截写入适配器时硬编码 Active / OK / placeholder 等无效占位凭据',
+        _i18n_description: [
+          '拦截写入适配器时硬编码 Active / OK / placeholder 等无效占位凭据',
+          'Blocks writing adapters that hardcode Active / OK / placeholder values as api_key',
+        ],
+      },
+      {
+        id: 'rule_ask_dev_cmd',
+        priority: 80,
+        name: '开发期写命令人工审批',
+        _i18n_name: ['开发期写命令人工审批', 'Approve Sensitive Dev Commands'],
+        tool: 'run_dev_command',
+        pattern: '(pytest|git\\s+commit|npm\\s+run)',
+        policy: 'ask',
+        enabled: true,
+        description: '执行测试或仓库改动命令前暂停并提示人工确认',
+        _i18n_description: [
+          '执行测试或仓库改动命令前暂停并提示人工确认',
+          'Requires human approval before executing test or repository write commands',
+        ],
+      },
+    ],
+    approvals: [
+      {
+        id: 'app_demo_1',
+        approval_id: 'app_demo_1',
+        session_id: 'ag_demo_acmespeech',
+        tool: 'run_adapter_once',
+        tool_name: 'run_adapter_once',
+        rule_name: '单线程试跑留痕',
+        reason: '单线程试跑 1 号验收',
+        args: { adapter: 'acmespeech' },
+        status: 'approved',
+        created_at: `${todayStr} 20:05:20`,
+        decided_at: `${todayStr} 20:05:22`,
+      },
+    ],
     llmProfiles: [
       {
         id: 'community_deepseek',
@@ -620,7 +718,7 @@
         enabled: true,
         key_count: 1,
         healthy_key_count: 1,
-        key_pool: [{ id: 'k_demo_1', key_hint: 'sk-rh...demo', state: 'ok', fails: 0 }],
+        key_pool: [{ id: 'k_demo_1', hint: 'sk-rh...demo', key_hint: 'sk-rh...demo', state: 'ok', fails: 0 }],
         pinned_models: ['gpt-5.4-mini', 'claude-sonnet-4-6', 'deepseek-v4.1-flash-1017', 'gemini-2.5-flash', 'gpt-4o-mini'],
         catalog_models: ['gpt-5.4-mini', 'gpt-5.4', 'claude-sonnet-4-6', 'claude-opus-4-6', 'deepseek-v4.1-flash-1017', 'deepseek-reasoner', 'gemini-2.5-flash', 'qwen3-coder-plus', 'gpt-4o-mini'],
         health: { status: 'ok', state: 'ok', last_latency_ms: 196 },
@@ -649,7 +747,7 @@
         enabled: true,
         key_count: 1,
         healthy_key_count: 1,
-        key_pool: [{ id: 'k_demo_2', key_hint: 'sk-ant...demo', state: 'ok', fails: 0 }],
+        key_pool: [{ id: 'k_demo_2', hint: 'sk-ant...demo', key_hint: 'sk-ant...demo', state: 'ok', fails: 0 }],
         pinned_models: ['claude-sonnet-4-6', 'claude-opus-4-6'],
         catalog_models: ['claude-sonnet-4-6', 'claude-opus-4-6'],
         health: { status: 'ok', state: 'ok', last_latency_ms: 248 },
@@ -673,8 +771,14 @@
         '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
         'You are the autonomous registration engineer AI Agent for RegisterHub Community Edition (single-thread safe mode).\n1. Call update_plan first to draft a 3-4 step plan;\n2. Use probe_url to inspect forms and anti-bot signals, then write an adapter from sites/_template.py;\n3. Never fabricate success or placeholder credentials; always verify with run_adapter_once.',
       ],
-      enabled_tools: ['update_plan', 'probe_url', 'list_adapters', 'read_adapter', 'write_adapter', 'run_adapter_once', 'read_failures'],
-      enabled_skills: [],
+      enabled_tools: [
+        'update_plan', 'probe_url', 'list_adapters', 'read_adapter', 'write_adapter', 'patch_adapter',
+        'run_adapter_once', 'read_failures', 'read_core_file', 'run_scratch_python', 'read_session_file',
+        'analyze_har', 'check_infra', 'manage_builtin_mail', 'manage_builtin_proxies', 'verify_accounts',
+        'detect_captcha_widget', 'grab_captcha_ticket',
+        'write_core_file', 'patch_core_file', 'append_ledger', 'read_session_transcript', 'run_dev_command',
+      ],
+      enabled_skills: ['01_protocol_first', '02_stealth_browser', '03_mail_otp'],
     },
     agentSessions: [],
     activeAgentSid: '',
@@ -694,11 +798,58 @@
   }
   function viewSkill(sk) {
     if (!sk) return sk;
-    const { _i18n_title, _i18n_content, ...rest } = sk;
+    const { _i18n_title, _i18n_content, _i18n_description, ...rest } = sk;
     return {
       ...rest,
       title: _i18n_title ? L(_i18n_title[0], _i18n_title[1]) : rest.title,
+      description: _i18n_description ? L(_i18n_description[0], _i18n_description[1]) : (rest.description || rest.title || ''),
       content: _i18n_content ? L(_i18n_content[0], _i18n_content[1]) : rest.content,
+    };
+  }
+  function viewGuardRule(r) {
+    if (!r) return r;
+    const { _i18n_name, _i18n_description, ...rest } = r;
+    return {
+      ...rest,
+      name: _i18n_name ? L(_i18n_name[0], _i18n_name[1]) : rest.name,
+      description: _i18n_description ? L(_i18n_description[0], _i18n_description[1]) : (rest.description || ''),
+    };
+  }
+  function evaluateDemoGuard(toolName, args) {
+    const tname = String(toolName || '*').trim() || '*';
+    const blobs = [];
+    try { blobs.push(JSON.stringify(args || {})); } catch {}
+    const walk = (v, d = 0) => {
+      if (d > 5 || v == null) return;
+      if (typeof v === 'string') { if (v) blobs.push(v); }
+      else if (Array.isArray(v)) v.slice(0, 30).forEach((x) => walk(x, d + 1));
+      else if (typeof v === 'object') Object.values(v).forEach((x) => walk(x, d + 1));
+    };
+    walk(args);
+    const sorted = state.guardRules.slice().sort((a, b) => (Number(b.priority) || 0) - (Number(a.priority) || 0));
+    for (const r of sorted) {
+      if (r.enabled === false) continue;
+      const rt = String(r.tool || '*');
+      if (rt !== '*' && rt !== tname) continue;
+      try {
+        const re = new RegExp(String(r.pattern || ''), 'i');
+        if (blobs.some((b) => re.test(b))) {
+          const vr = viewGuardRule(r);
+          const pol = String(vr.policy || 'allow');
+          const msg = pol === 'deny'
+            ? L(`命中安全拦截规则「${vr.name}」，拒绝执行 ${tname}`, `Matched deny rule "${vr.name}"; blocked ${tname}`)
+            : pol === 'ask'
+              ? L(`命中审批规则「${vr.name}」，执行 ${tname} 前需人工批准。`, `Matched approval rule "${vr.name}"; requires approval for ${tname}.`)
+              : L(`规则「${vr.name}」允许执行 ${tname}。`, `Rule "${vr.name}" allows ${tname}.`);
+          return { ok: true, policy: pol, matched_rule: vr, rendered_message: msg };
+        }
+      } catch {}
+    }
+    return {
+      ok: true,
+      policy: 'allow',
+      matched_rule: null,
+      rendered_message: L(`未命中拦截规则，默认放行工具 ${tname}。`, `No guard rule matched; ${tname} is allowed by default.`),
     };
   }
   function viewAccount(a) {
@@ -741,13 +892,29 @@
   }
   function getAvailableTools() {
     return [
-      { name: 'update_plan', label: L('更新执行计划', 'Update Plan'), description: L('实时更新左侧步骤进度清单', 'Live-update the execution step checklist'), risk: 'read' },
-      { name: 'probe_url', label: L('页面表单与防护嗅探', 'Form & Defense Probe'), description: L('HTTP/DOM 探测表单选择器与 Turnstile/reCAPTCHA/Clerk 信号', 'Probe DOM selectors and Turnstile/reCAPTCHA/Clerk signals via HTTP/DOM'), risk: 'read' },
-      { name: 'list_adapters', label: L('列出站点适配器', 'List Site Adapters'), description: L('扫描 sites/*.py 全部本地适配器清单', 'Scan all local adapters under sites/*.py'), risk: 'read' },
-      { name: 'read_adapter', label: L('读取适配器源码', 'Read Adapter Source'), description: L('安全读取指定 sites/<name>.py 代码', 'Safely read code of a specified sites/<name>.py adapter'), risk: 'read' },
-      { name: 'write_adapter', label: L('写入适配器代码', 'Write Adapter Code'), description: L('AST 语法校验与防假成功检查后原子写入 sites/<name>.py', 'Atomically write sites/<name>.py after AST syntax and anti-fake-success checks'), risk: 'write' },
-      { name: 'run_adapter_once', label: L('单线程试跑 1 号', 'Run 1 Test Signup'), description: L('严格单线程执行 1 号实测并返回日志与成号增量', 'Execute a strict single-thread test signup and return logs & account delta'), risk: 'exec' },
-      { name: 'read_failures', label: L('读取失败日志', 'Read Failure Logs'), description: L('读取 results/failed.txt 定位最近报错根因', 'Inspect results/failed.txt to pinpoint recent failure root causes'), risk: 'read' },
+      { name: 'update_plan', label: L('更新执行计划', 'Update Plan'), description: L('实时更新界面左侧步骤进度清单', 'Live-update the execution step checklist'), risk: 'read', category: 'planning' },
+      { name: 'probe_url', label: L('探测目标页面', 'Form & Defense Probe'), description: L('HTTP/DOM 探测表单选择器与 Turnstile/reCAPTCHA/Clerk 信号', 'Probe DOM selectors and Turnstile/reCAPTCHA/Clerk signals via HTTP/DOM'), risk: 'read', category: 'recon' },
+      { name: 'list_adapters', label: L('列出站点适配器', 'List Site Adapters'), description: L('扫描 sites/*.py 全部本地适配器清单', 'Scan all local adapters under sites/*.py'), risk: 'read', category: 'workspace' },
+      { name: 'read_adapter', label: L('读取适配器源码', 'Read Adapter Source'), description: L('安全读取指定 sites/<name>.py 代码（支持分页与关键词检索）', 'Safely read sites/<name>.py with pagination & keyword search'), risk: 'read', category: 'workspace' },
+      { name: 'write_adapter', label: L('写入站点适配器', 'Write Site Adapter'), description: L('AST 语法校验与防假成功检查后原子写入 sites/<name>.py 并生成检查点', 'Atomically write sites/<name>.py after AST syntax, anti-fake-success & checkpoint snapshot'), risk: 'write', category: 'workspace' },
+      { name: 'patch_adapter', label: L('局部补丁修改适配器', 'Patch Site Adapter'), description: L('对已有 sites/<name>.py 做精准局部替换并生成检查点与 diff 预览', 'Apply surgical edits to sites/<name>.py with checkpoint & unified diff'), risk: 'write', category: 'workspace' },
+      { name: 'run_adapter_once', label: L('单线程试跑适配器', 'Run 1 Test Signup'), description: L('严格单线程执行 1 号实测并返回日志与账号增量', 'Execute a strict single-thread test signup and return logs & account delta'), risk: 'exec', category: 'execution' },
+      { name: 'read_failures', label: L('查看失败日志与截图', 'Read Failure Logs'), description: L('读取 results/failed.txt 与最近失败黑匣子截图定位报错根因', 'Inspect results/failed.txt and recent failure blackbox screenshots'), risk: 'read', category: 'debug' },
+      { name: 'read_core_file', label: L('只读查看框架源码', 'Read Core Source'), description: L('只读白名单查看 core/*.py、sites/_template.py、main.py 确认方法签名', 'Read-only inspection of core/*.py, sites/_template.py and main.py'), risk: 'read', category: 'workspace' },
+      { name: 'run_scratch_python', label: L('运行临时 Python 诊断', 'Run Scratch Python'), description: L('在隔离 scratch/ 目录运行短时 Python 诊断脚本（探测接口/校验正则）', 'Run short-lived Python diagnostic scripts inside isolated scratch/'), risk: 'exec', category: 'debug' },
+      { name: 'read_session_file', label: L('读取会话上传附件', 'Read Session Upload'), description: L('安全读取当前会话上传的 .har/.json/.log/.txt 附件', 'Safely read uploaded .har/.json/.log/.txt attachments in the session'), risk: 'read', category: 'session' },
+      { name: 'analyze_har', label: L('解析 HAR 抓包链路', 'Analyze HAR Capture'), description: L('解析 HAR 抓包提炼注册/验证码/鉴权接口并生成 BaseSiteAdapter 骨架', 'Extract signup/auth API steps & signals from HAR into an adapter skeleton'), risk: 'read', category: 'recon' },
+      { name: 'check_infra', label: L('诊断本地代理/环境', 'Check Infrastructure'), description: L('运行 doctor 环境体检、盘点双池余量与出口 IP 纯净度评分', 'Run doctor diagnostics, check mail/proxy pools & score exit IP purity'), risk: 'read', category: 'infra' },
+      { name: 'manage_builtin_mail', label: L('管理内置邮箱池', 'Manage Built-in Mail'), description: L('管理本地加密邮箱池：批量导入、在线验活、收件箱读码与租借释放', 'Manage local encrypted mail pool: import, verify, inbox OTP & lease'), risk: 'write', category: 'infra' },
+      { name: 'manage_builtin_proxies', label: L('管理内置代理池', 'Manage Built-in Proxies'), description: L('管理本地加密代理池：导入静态代理、住宅网关、API 提取源与测活打分', 'Manage local proxy pool: static import, residential gateways, API feeds & probe'), risk: 'write', category: 'infra' },
+      { name: 'verify_accounts', label: L('核验账号台账与 Key', 'Verify Accounts & Keys'), description: L('盘点 results/accounts.txt 台账统计并支持在线 /v1/models 抽检验活', 'Audit results/accounts.txt ledger and optionally verify Keys via /v1/models'), risk: 'read', category: 'assets' },
+      { name: 'detect_captcha_widget', label: L('盾存在性检查', 'Detect Captcha Widget'), description: L('检查目标页是否存在 Turnstile/hCaptcha/reCAPTCHA 并给出取票/指纹建议', 'Detect Turnstile/hCaptcha/reCAPTCHA widgets and return ticket vs fingerprint advice'), risk: 'exec', category: 'recon' },
+      { name: 'grab_captcha_ticket', label: L('真机取票（混合模式）', 'Grab Captcha Ticket'), description: L('真机浏览器过盾取票，返回 Turnstile/reCAPTCHA Token、Cookie 与 UA', 'Solve challenge in real Chrome and return captcha token, clearance cookies & UA'), risk: 'exec', category: 'execution' },
+      { name: 'write_core_file', label: L('受控写入工程源码', 'Write Core File'), description: L('白名单写入 core/docs/scripts/tests/scratch 文件（AST 校验 + .bak 备份）', 'Whitelisted write to core/docs/scripts/tests/scratch with AST check & backup'), risk: 'write', category: 'dev' },
+      { name: 'patch_core_file', label: L('受控局部修补源码', 'Patch Core File'), description: L('对受控白名单文件做定点替换与语法编译校验，语法错误直接拒绝', 'Targeted text patch on whitelisted files with syntax verification'), risk: 'write', category: 'dev' },
+      { name: 'append_ledger', label: L('追加写入台账', 'Append Ledger'), description: L('向 results/**/*.txt|.jsonl 加锁去重追加记录，永不覆盖历史', 'Locked deduplicated append-only writes to results/**/*.txt|.jsonl'), risk: 'write', category: 'dev' },
+      { name: 'read_session_transcript', label: L('直读会话对话记录', 'Read Session Transcript'), description: L('按 session_id 分页/关键词直读本地会话完整消息记录', 'Read persisted session transcript by ID with pagination & keyword filter'), risk: 'read', category: 'dev' },
+      { name: 'run_dev_command', label: L('执行白名单开发命令', 'Run Dev Command'), description: L('无 shell 执行 python/pytest/git/node/npm 白名单命令（禁 git push/reset）', 'Run whitelisted python/pytest/git/node/npm commands without shell (blocks push/reset)'), risk: 'exec', category: 'dev' },
     ];
   }
   function viewAgentPlanStep(st) {
@@ -771,6 +938,9 @@
       pinned: Boolean(rest.pinned),
       archived: Boolean(rest.archived),
       tags: Array.isArray(rest.tags) ? [...rest.tags] : [],
+      uploads: Array.isArray(rest.uploads) ? rest.uploads.map((u) => ({ ...u })) : [],
+      queued_messages: Array.isArray(rest.queued_messages) ? rest.queued_messages.map((q) => ({ ...q })) : [],
+      queued_count: Array.isArray(rest.queued_messages) ? rest.queued_messages.length : 0,
       title: _i18n_title ? L(_i18n_title[0], _i18n_title[1]) : rest.title,
       plan_steps: Array.isArray(rest.plan_steps) ? rest.plan_steps.map(viewAgentPlanStep) : [],
       messages: Array.isArray(rest.messages) ? rest.messages.map(viewAgentMessage) : [],
@@ -808,6 +978,20 @@
           { id: 'p4', title: '汇总实测报告与导出指引', _i18n_title: ['汇总实测报告与导出指引', 'Summarize verification report & export guide'], status: 'done' },
         ],
         usage: { input_tokens: 4820, output_tokens: 1140, total_tokens: 5960, cache_read_tokens: 3900, last_tok_s: 158.4, last_ttft_ms: 420 },
+        uploads: [],
+        queued_messages: [],
+        checkpoints: [
+          {
+            id: 'cp_demo_acmespeech_1',
+            site: 'acmespeech',
+            file: 'sites/acmespeech.py',
+            kind: 'write_adapter',
+            existed_before: true,
+            created_at: `${todayStr} 20:05:18`,
+            lines_before: 48,
+            lines_after: 53,
+          },
+        ],
         messages: [
           {
             id: 'm1', role: 'user',
@@ -907,6 +1091,9 @@
           { id: 'q3', title: '单线程复测 1 号验收通过', _i18n_title: ['单线程复测 1 号验收通过', 'Re-run 1 single-thread test to confirm pass'], status: 'done' },
         ],
         usage: { input_tokens: 3190, output_tokens: 740, total_tokens: 3930, cache_read_tokens: 2400, last_tok_s: 142.1, last_ttft_ms: 390 },
+        uploads: [],
+        queued_messages: [],
+        checkpoints: [],
         messages: [
           {
             id: 'qm1', role: 'user',
@@ -1668,6 +1855,7 @@
       model: s.model,
       steps_count: s.steps_count,
       message_count: s.messages.length,
+      queued_count: Array.isArray(s.queued_messages) ? s.queued_messages.length : 0,
       input_tokens: s.input_tokens,
       output_tokens: s.output_tokens,
       cache_read_tokens: s.cache_read_tokens || 0,
@@ -2087,7 +2275,15 @@
   }
 
   // ==================== Studio API Dispatcher ====================
-  async function handleApi(method, path, searchParams, body) {
+  async function handleApi(method, path, searchParams, body, accept = '') {
+    // 0. Auth / Stream Ticket
+    if (method === 'POST' && path === '/api/auth/stream-ticket') {
+      return jsonResponse({ ok: true, ticket: `demo_st_${randHex(16)}`, expires_in: 60 });
+    }
+    if (method === 'GET' && path === '/api/auth/status') {
+      return jsonResponse({ initialized: true, env_managed: false, demo_mode: true });
+    }
+
     // 1. Meta & Dashboard
     if (method === 'GET' && path === '/api/console/meta') {
       return jsonResponse({
@@ -2154,35 +2350,95 @@
     if (method === 'GET' && path === '/api/fleet') {
       const snapTurnstileNow = getSnapTurnstile();
       const snap429Now = getSnap429();
-      const projects = state.adapters.map((ad, idx) => ({
-        project: ad.name,
-        target_url: ad.target_url,
-        project_dir: 'sites/',
-        queue_count: 0,
-        ok_total: state.accounts.filter((a) => a.project === ad.name).length,
-        valid_keys: state.accounts.filter((a) => a.project === ad.name && a.has_key).length,
-        failed_lines: idx === 0 ? 1 : idx === 1 ? 1 : 0,
-        retriable_count: idx < 2 ? 1 : 0,
-        dead_count: 0,
-        unknown_count: 0,
-        top_reasons:
-          idx === 1
-            ? [{ reason: L('Turnstile 人机校验超时', 'Turnstile challenge timeout'), count: 1 }]
-            : idx === 0
-              ? [{ reason: L('HTTP 429 频控限流', 'HTTP 429 rate limit'), count: 1 }]
-              : [],
-        metrics: { count: Math.max(1, state.accounts.filter((a) => a.project === ad.name).length), success_rate: 0.92, avg_duration_s: 11.2 },
-        recent_errors:
-          ad.name === 'novaapi'
-            ? [{ dir: 'fail_novaapi_turnstile', reason: L('Turnstile 人机校验 25s 超时', 'Turnstile challenge timeout after 25s'), has_screenshot: true, screenshot_url: snapTurnstileNow }]
-            : ad.name === 'acmespeech'
-              ? [{ dir: 'fail_acmespeech_429', reason: L('HTTP 429 Too Many Requests: 出口 IP 频控限流', 'HTTP 429 Too Many Requests: IP rate limit'), has_screenshot: true, screenshot_url: snap429Now }]
-              : [],
-      }));
+      const projects = state.adapters.map((ad, idx) => {
+        const errItems = Array.isArray(state.fleetErrors[ad.name]) ? state.fleetErrors[ad.name] : [];
+        return {
+          project: ad.name,
+          target_url: ad.target_url,
+          project_dir: 'sites/',
+          queue_count: 0,
+          ok_total: state.accounts.filter((a) => a.project === ad.name).length,
+          valid_keys: state.accounts.filter((a) => a.project === ad.name && a.has_key).length,
+          failed_lines: errItems.length,
+          retriable_count: errItems.length,
+          dead_count: 0,
+          unknown_count: 0,
+          top_reasons: errItems.map((er) => ({ reason: L(er.reason_zh, er.reason_en), count: 1 })),
+          metrics: { count: Math.max(1, state.accounts.filter((a) => a.project === ad.name).length), success_rate: 0.92, avg_duration_s: 11.2 },
+          recent_errors: errItems.map((er) => ({
+            dir: er.dir,
+            reason: L(er.reason_zh, er.reason_en),
+            has_screenshot: true,
+            screenshot_url: er.snapKind === 'turnstile' ? snapTurnstileNow : snap429Now,
+          })),
+        };
+      });
       return jsonResponse({ projects, total: projects.length });
     }
     if (method === 'GET' && path === '/api/fleet/external-running') return jsonResponse({ items: [] });
     if (method === 'GET' && path === '/api/fleet/queue') return jsonResponse({ queue_text: '', count: 0 });
+    const mFlOpenPath = path.match(/^\/api\/fleet\/([^/]+)\/open-path$/);
+    if (method === 'POST' && mFlOpenPath) {
+      const proj = decodeURIComponent(mFlOpenPath[1]);
+      const relPath = String(body?.rel_path || '').trim();
+      const mode = String(body?.mode || 'reveal').trim().toLowerCase() === 'open' ? 'open' : 'reveal';
+      return jsonResponse({
+        ok: true,
+        project: proj,
+        mode,
+        rel_path: relPath || `sites/${proj}.py`,
+        path: relPath || `sites/${proj}.py`,
+        is_dir: !relPath,
+        demo: true,
+      });
+    }
+    const mFlErrDet = path.match(/^\/api\/fleet\/([^/]+)\/error-detail\/([^/]+)$/);
+    if (method === 'GET' && mFlErrDet) {
+      const proj = decodeURIComponent(mFlErrDet[1]);
+      const errDir = decodeURIComponent(mFlErrDet[2]);
+      const list = Array.isArray(state.fleetErrors[proj]) ? state.fleetErrors[proj] : [];
+      const hit = list.find((e) => e.dir === errDir);
+      return jsonResponse({
+        dir: errDir,
+        detail: hit
+          ? {
+              project: proj,
+              dir: hit.dir,
+              time: hit.time,
+              reason: L(hit.reason_zh, hit.reason_en),
+              url: hit.url,
+              selector: hit.selector,
+              status_code: hit.status_code,
+              mode: 'frontend_demo',
+            }
+          : {
+              project: proj,
+              dir: errDir,
+              reason: L(`失败快照 ${errDir}（演示模拟）`, `Failure snapshot ${errDir} (Demo)`),
+              mode: 'frontend_demo',
+            },
+        html_excerpt: hit
+          ? `<div class="challenge-wrapper" data-site="${proj}" data-status="${hit.status_code}"><!-- ${hit.selector} --></div>`
+          : '',
+      });
+    }
+    const mFlErrDel = path.match(/^\/api\/fleet\/([^/]+)\/errors$/);
+    if (method === 'DELETE' && mFlErrDel) {
+      const proj = decodeURIComponent(mFlErrDel[1]);
+      const keepLatest = Math.max(0, Number(searchParams.get('keep_latest') || 0) || 0);
+      const list = Array.isArray(state.fleetErrors[proj]) ? state.fleetErrors[proj] : [];
+      const keptList = keepLatest > 0 ? list.slice(-keepLatest) : [];
+      const removed = Math.max(0, list.length - keptList.length);
+      state.fleetErrors[proj] = keptList;
+      return jsonResponse({
+        ok: true,
+        project: proj,
+        deleted: removed,
+        removed,
+        kept: keptList.length,
+        snapshots_removed: removed,
+      });
+    }
     const mFlAct = path.match(/^\/api\/fleet\/([^/]+)\/activity$/);
     if (method === 'GET' && mFlAct) {
       const proj = decodeURIComponent(mFlAct[1]);
@@ -2199,6 +2455,17 @@
       return jsonResponse({ jobs: state.jobs.map(jobSummary), active_job: act ? jobSummary(act) : null });
     }
     if (method === 'POST' && path === '/api/jobs/start') return jsonResponse(startSimulatedJob(body || {}));
+    const mJobLog = path.match(/^\/api\/jobs\/([^/]+)\/log$/);
+    if (method === 'GET' && mJobLog) {
+      const jid = decodeURIComponent(mJobLog[1]);
+      const job = state.jobs.find((x) => x.id === jid);
+      if (!job) return jsonResponse({ error: 'Job not found' }, 404);
+      const log = job.logs.map((l) => {
+        const vl = viewJobLog(l);
+        return `[${vl.ts}] [${String(vl.level || 'info').toUpperCase()}] ${vl.text}`;
+      }).join('\n');
+      return jsonResponse({ id: job.id, log });
+    }
     const mJobStop = path.match(/^\/api\/jobs\/([^/]+)\/stop$/);
     if (method === 'POST' && mJobStop) return jsonResponse(stopSimulatedJob(decodeURIComponent(mJobStop[1])));
 
@@ -2218,13 +2485,29 @@
     }
     if (method === 'POST' && path === '/api/keys/verify') {
       const keys = Array.isArray(body?.keys) ? body.keys : [];
-      return jsonResponse({
+      const mapped = keys.map((k, idx) => ({
+        index: idx + 1,
+        key: k?.key || k,
+        masked_key: maskKey(k?.key || k),
+        project: k?.project || 'community',
         ok: true,
-        results: keys.map((k) => ({
-          key: k.key || k, project: k.project || 'community', status: 'valid',
-          detail: L('[演示模拟] HTTP 200 · 模型列表可用 · 延迟 138ms', '[Demo Mode] HTTP 200 · Models endpoint ready · Latency 138ms'),
-        })),
-      });
+        status: 'valid',
+        detail: L('[演示模拟] HTTP 200 · 模型列表可用 · 延迟 138ms', '[Demo Mode] HTTP 200 · Models endpoint ready · Latency 138ms'),
+      }));
+      if (String(accept || '').toLowerCase().includes('text/event-stream')) {
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          start(controller) {
+            for (const item of mapped) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'item', ...item })}\n\n`));
+            }
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done', total: mapped.length, live: mapped.length, dead: 0, unverifiable: 0 })}\n\n`));
+            controller.close();
+          },
+        });
+        return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
+      }
+      return jsonResponse({ ok: true, results: mapped });
     }
     if (method === 'POST' && path === '/api/keys/oneapi') {
       const keys = Array.isArray(body?.keys) ? body.keys : [];
@@ -2277,8 +2560,79 @@
     }
 
     // 5. IP Purity & Proxies
+    const buildServicesProxiesPayload = () => {
+      const list = state.builtinProxies;
+      return {
+        source: list.length ? 'builtin' : 'community',
+        online: true,
+        latency_ms: 0,
+        total: list.length,
+        available: list.filter((x) => x.enabled && x.available).length,
+        clean_count: list.filter((x) => x.enabled && x.available && x.browser_compatible).length,
+        nodes: [],
+      };
+    };
     if (method === 'GET' && path === '/api/services/proxies') {
-      return jsonResponse({ source: 'community', online: true, latency_ms: 0, total: 0, available: 0, clean_count: 0, nodes: [] });
+      return jsonResponse(buildServicesProxiesPayload());
+    }
+    if (method === 'POST' && path === '/api/services/proxies/import') {
+      const rawText = String(body?.text || '');
+      const lines = rawText.split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
+      if (!lines.length) {
+        return jsonResponse({ ok: false, detail: L('请粘贴至少一条代理记录', 'Please paste at least one proxy line') }, 400);
+      }
+      const scheme = String(body?.default_scheme || 'http').trim().toLowerCase();
+      let added = 0;
+      let invalid = 0;
+      for (const line of lines) {
+        if (!line.includes(':')) { invalid += 1; continue; }
+        const s = line;
+        let sch = scheme;
+        let rest = s;
+        const mSch = rest.match(/^([a-z0-9]+):\/\//i);
+        if (mSch) { sch = mSch[1].toLowerCase(); rest = rest.slice(mSch[0].length); }
+        rest = rest.split(/[/?#]/)[0];
+        let hasAuth = false;
+        let hostPort = rest;
+        if (rest.includes('@')) { hasAuth = true; hostPort = rest.slice(rest.lastIndexOf('@') + 1); }
+        const hpIdx = hostPort.lastIndexOf(':');
+        const host = (hpIdx > 0 ? hostPort.slice(0, hpIdx) : hostPort).trim() || 'proxy.example';
+        const port = hpIdx > 0 ? Number(hostPort.slice(hpIdx + 1)) || 8080 : 8080;
+        const browserCompatible = !(sch.startsWith('socks5') && hasAuth);
+        state.builtinProxies.unshift({
+          id: state.builtinProxySeq++, kind: 'static', label: `${host}:${port}`, scheme: sch, host, port,
+          masked_url: `${sch}://${hasAuth ? '***@' : ''}${host}:${port}`, has_auth: hasAuth,
+          preset: '', session_template: '', country: 'US', enabled: true, available: false, browser_compatible: browserCompatible,
+          exit_ip: '', residential: false, score: 0, grade: '', latency_ms: 0, last_checked_at: 0, last_error: '',
+        });
+        added += 1;
+      }
+      const proxiesPayload = buildServicesProxiesPayload();
+      return jsonResponse({
+        ok: true,
+        added,
+        updated: 0,
+        skipped: 0,
+        invalid,
+        total: proxiesPayload.total,
+        proxies: proxiesPayload,
+      });
+    }
+    if (method === 'POST' && path === '/api/services/proxies/prune-dead') {
+      const before = state.builtinProxies.length;
+      state.builtinProxies = state.builtinProxies.filter((p) => p.available || p.last_checked_at === 0);
+      return jsonResponse({ ok: true, removed: before - state.builtinProxies.length, proxies: buildServicesProxiesPayload() });
+    }
+    if (method === 'POST' && path === '/api/services/proxies/keep-clean') {
+      const before = state.builtinProxies.length;
+      state.builtinProxies = state.builtinProxies.filter((p) => p.available && p.browser_compatible);
+      return jsonResponse({ ok: true, removed: before - state.builtinProxies.length, proxies: buildServicesProxiesPayload() });
+    }
+    if (method === 'POST' && path === '/api/services/clean-nodes') {
+      return jsonResponse({ ok: true, clean_count: state.builtinProxies.filter((p) => p.available).length, message: L('演示模式已完成纯净节点筛选', 'Clean nodes refreshed (Demo)') });
+    }
+    if (method === 'POST' && path === '/api/services/recover') {
+      return jsonResponse({ ok: true, message: L('演示模式核心依赖均在线，无需恢复', 'All core services are online in Demo Mode') });
     }
     if (method === 'GET' && path === '/api/services/ip-score/current') {
       return jsonResponse({
@@ -2363,6 +2717,9 @@
       { id: 'icloud_link', label: L('iCloud 接码链接', 'iCloud Verification Link'), example: 'user@icloud.com----https://mail-link.example/check?id=...' },
       { id: 'imap_plain', label: L('通用 IMAP 账号', 'Generic IMAP Account'), example: 'user@example.org----app_password----imap.example.org----993' },
     ];
+    if (method === 'GET' && path === '/api/mail/builtin/formats') {
+      return jsonResponse({ formats: MAIL_FORMATS });
+    }
     if (method === 'GET' && path === '/api/mail/builtin/accounts') {
       const st = (searchParams.get('status') || 'all').toLowerCase();
       const pk = (searchParams.get('provider_kind') || 'all').toLowerCase();
@@ -2469,6 +2826,36 @@
       state.builtinMail.forEach((x) => { x.leased = false; x.leased_by = ''; if (x.status === 'dead') x.status = 'unknown'; });
       return jsonResponse({ reset: state.builtinMail.length, stats: calcMailStats() });
     }
+    if (method === 'POST' && path === '/api/mail/builtin/messages') {
+      const em = String(body?.email || '').toLowerCase();
+      const otp = String(randInt(100000, 999999));
+      return jsonResponse({
+        email: em,
+        messages: [
+          {
+            id: 'msg_demo_1', from: 'no-reply@acmespeech.example.com', subject: `Your AcmeSpeech verification code is ${otp}`,
+            received_at: nowDateTime(), excerpt: `Use verification code ${otp} within 10 minutes.`, has_html: true,
+            candidates: [{ kind: 'code', value: otp, confidence: 0.99 }],
+          },
+        ],
+      });
+    }
+    if (method === 'POST' && path === '/api/mail/builtin/lease') {
+      const owner = String(body?.owner || 'runner');
+      const cand = state.builtinMail.find((x) => !x.leased && (x.status === 'valid' || (body?.include_unknown && x.status === 'unknown'))) || null;
+      if (cand) { cand.leased = true; cand.leased_by = owner; cand.use_count = (cand.use_count || 0) + 1; }
+      return jsonResponse({ account: cand, stats: calcMailStats() });
+    }
+    if (method === 'POST' && path === '/api/mail/builtin/release') {
+      const em = String(body?.email || '').toLowerCase();
+      const hit = state.builtinMail.find((x) => x.email === em);
+      if (hit) {
+        hit.leased = false;
+        hit.leased_by = '';
+        if (body?.mark_status && ['valid', 'dead', 'unknown'].includes(body.mark_status)) hit.status = body.mark_status;
+      }
+      return jsonResponse({ released: Boolean(hit), stats: calcMailStats() });
+    }
 
     // 5c. Built-in Proxy Pool (/api/proxies/builtin/*)
     const calcProxyStats = () => {
@@ -2533,6 +2920,19 @@
     }
     if (method === 'GET' && path === '/api/proxies/builtin/sources') {
       return jsonResponse({ sources: state.builtinProxySources.map(viewProxySource), kernel: DEMO_KERNEL, stats: calcProxyStats() });
+    }
+    if (method === 'GET' && path === '/api/proxies/builtin/kernel/status') {
+      return jsonResponse({ kernel: DEMO_KERNEL });
+    }
+    if (method === 'POST' && (path === '/api/proxies/builtin/kernel/start' || path === '/api/proxies/builtin/kernel/stop' || path === '/api/proxies/builtin/kernel/sync')) {
+      return jsonResponse({
+        ok: false,
+        error: L(
+          '开源社区版采用零外部依赖设计：静态代理、动态住宅网关与 API 提取链接已全部开箱可用；订阅托管内核需本地配置 bin/easy_proxies.exe（演示模式）。',
+          'Community Edition is zero-dependency: static proxies, residential gateways, and API feeds work out of the box; managed subscription kernel requires local bin/easy_proxies.exe (Demo Mode).'
+        ),
+        kernel: DEMO_KERNEL,
+      });
     }
     if (method === 'POST' && path === '/api/proxies/builtin/import') {
       const scheme = String(body?.default_scheme || 'http');
@@ -2684,7 +3084,7 @@
       }
       return jsonResponse({ ok: true, kind, data });
     }
-    if (method === 'POST' && path === '/api/tools/card') {
+    if (path === '/api/tools/card') {
       // 合规下线：演示站不再生成任何卡号/CVV，算法已从本文件移除。
       return jsonResponse({ ok: false, removed: true, error: '该工具已移除：出于合规原因，不再提供卡号/CVV 生成' }, 410);
     }
@@ -2784,12 +3184,84 @@
         active_id: state.activeLlmId,
         active_profile_id: state.activeLlmId,
         profiles: state.llmProfiles.map(viewLlmProfile),
-        pool: { enabled: false },
+        pool: { ...state.llmPool },
+        retry_policy: { ...state.llmRetryPolicy },
         recent_calls: [
           { id: 'c1', ts: `${todayStr} 20:05:32`, profile_name: demoChName, model: 'deepseek-chat', ok: true, status_code: 200, latency_ms: 5200, input_tokens: 4820, output_tokens: 1140, cache_read_tokens: 3900, cache_hit_pct: 81, tok_s: 158.4, ttft_ms: 420 },
           { id: 'c2', ts: `${todayStr} 18:30:29`, profile_name: demoChName, model: 'deepseek-chat', ok: true, status_code: 200, latency_ms: 4100, input_tokens: 3190, output_tokens: 740, cache_read_tokens: 2400, cache_hit_pct: 75, tok_s: 142.1, ttft_ms: 390 },
         ],
       });
+    }
+    if (method === 'POST' && path === '/api/llm/pool/config') {
+      if (body && typeof body.retry_policy === 'object' && body.retry_policy !== null) {
+        state.llmRetryPolicy = { ...body.retry_policy };
+      }
+      for (const k of ['enabled', 'failover', 'cooldown_s', 'max_failures', 'strategy', 'record_bodies']) {
+        if (body && body[k] !== undefined) state.llmPool[k] = body[k];
+      }
+      return jsonResponse({ ok: true, pool: { ...state.llmPool }, retry_policy: { ...state.llmRetryPolicy } });
+    }
+    if (method === 'POST' && path === '/api/llm/pool/reset') {
+      const targetPid = String(body?.profile_id || '').trim();
+      let resetCnt = 0;
+      for (const p of state.llmProfiles) {
+        if (targetPid && p.id !== targetPid) continue;
+        p.health = { status: 'ok', state: 'ok', last_latency_ms: p.health?.last_latency_ms || 180 };
+        if (Array.isArray(p.key_pool)) {
+          p.key_pool.forEach((k) => { k.state = 'ok'; k.fails = 0; delete k.cooldown_secs; });
+          p.healthy_key_count = p.key_pool.length;
+        }
+        resetCnt += 1;
+      }
+      return jsonResponse({ ok: true, reset: resetCnt });
+    }
+    if (method === 'POST' && path === '/api/llm/import-vault') {
+      const projFilter = String(body?.project || 'all').trim().toLowerCase();
+      const matchedKeys = state.accounts
+        .filter((a) => a.has_key && a.credential && (projFilter === 'all' || !projFilter || a.project.toLowerCase() === projFilter))
+        .map((a) => a.credential);
+      const uniqueKeys = Array.from(new Set(matchedKeys));
+      if (!uniqueKeys.length) {
+        return jsonResponse({ ok: false, error: L('当前筛选条件下暂无可导入的 API Key', 'No API keys available to import for selected filter') }, 400);
+      }
+      const pid = String(body?.profile_id || '').trim();
+      let prof = pid ? state.llmProfiles.find((p) => p.id === pid) : null;
+      if (!prof) {
+        prof = {
+          id: pid || `prof_vault_${randHex(4)}`,
+          name: String(body?.name || '').trim() || L(`Key 金库导入 (${projFilter || 'all'})`, `Vault Import (${projFilter || 'all'})`),
+          format: body?.format || 'openai',
+          model: body?.model || 'gpt-4o-mini',
+          base_url: body?.base_url || 'https://api.demo-relay.example/v1',
+          proxy_url: '',
+          api_key_hint: maskKey(uniqueKeys[0]),
+          has_key: true,
+          max_tokens: 4096,
+          max_tokens_field: 'max_tokens',
+          temperature: 0.2,
+          priority: state.llmProfiles.length + 1,
+          context_window_k: 128,
+          model_context_windows: {},
+          model_reasoning_caps: {},
+          thinking_mode: 'none',
+          reasoning_effort: 'none',
+          streaming: true,
+          active: false,
+          enabled: true,
+          key_pool: [],
+          pinned_models: [body?.model || 'gpt-4o-mini'],
+          catalog_models: [body?.model || 'gpt-4o-mini'],
+          health: { status: 'ok', state: 'ok', last_latency_ms: 190 },
+        };
+        state.llmProfiles.push(prof);
+      }
+      const newItems = uniqueKeys.map((k) => ({ id: `k_${randHex(4)}`, hint: maskKey(k), key_hint: maskKey(k), state: 'ok', fails: 0 }));
+      prof.key_pool = body?.replace_keys ? newItems : [...(Array.isArray(prof.key_pool) ? prof.key_pool : []), ...newItems];
+      prof.key_count = prof.key_pool.length;
+      prof.healthy_key_count = prof.key_pool.length;
+      prof.api_key_hint = prof.key_pool[0]?.hint || maskKey(uniqueKeys[0]);
+      prof.has_key = true;
+      return jsonResponse({ ok: true, imported_keys: newItems.length, total_keys: prof.key_count, profile: viewLlmProfile(prof) });
     }
     if (method === 'POST' && path === '/api/llm/profiles') {
       const np = {
@@ -2906,7 +3378,7 @@
         const list = Array.isArray(body?.keys) ? body.keys : (body?.key ? [body.key] : []);
         list.forEach((k) => {
           const s = String(k || '').trim();
-          if (s) prof.key_pool.push({ id: `k_${randHex(4)}`, key_hint: maskKey(s), state: 'ok', fails: 0 });
+          if (s) prof.key_pool.push({ id: `k_${randHex(4)}`, hint: maskKey(s), key_hint: maskKey(s), state: 'ok', fails: 0 });
         });
       } else if (act === 'remove' && body?.key_id) {
         prof.key_pool = prof.key_pool.filter((k) => k.id !== body.key_id);
@@ -2965,8 +3437,8 @@
         agent: viewAgentConfig(state.agentConfig),
         available_tools: getAvailableTools(),
         skills: state.agentSkills.map(viewSkill),
-        guard_rules: [],
-        approvals: [],
+        guard_rules: state.guardRules.map(viewGuardRule),
+        approvals: state.approvals.slice(),
       });
     }
     if ((method === 'PUT' || method === 'POST') && path === '/api/agent/config') {
@@ -2976,7 +3448,88 @@
       if (src.description !== undefined) delete next._i18n_description;
       if (src.system_prompt !== undefined) delete next._i18n_system_prompt;
       state.agentConfig = next;
-      return jsonResponse({ ok: true, agent: viewAgentConfig(state.agentConfig) });
+      return jsonResponse({
+        ok: true,
+        agent: viewAgentConfig(state.agentConfig),
+        available_tools: getAvailableTools(),
+        skills: state.agentSkills.map(viewSkill),
+        guard_rules: state.guardRules.map(viewGuardRule),
+        approvals: state.approvals.slice(),
+      });
+    }
+    if (method === 'GET' && path === '/api/agent/guard') {
+      return jsonResponse({ ok: true, guard_rules: state.guardRules.map(viewGuardRule) });
+    }
+    if (method === 'POST' && path === '/api/agent/guard') {
+      const name = String(body?.name || '').trim();
+      const pattern = String(body?.pattern || '').trim();
+      if (!name || !pattern) {
+        return jsonResponse({ ok: false, error: L('规则名称与匹配正则不能为空', 'Rule name and regex pattern are required') }, 400);
+      }
+      try { new RegExp(pattern, 'i'); } catch (e) {
+        return jsonResponse({ ok: false, error: L(`正则表达式语法错误: ${e.message}`, `Invalid regex pattern: ${e.message}`) }, 400);
+      }
+      const rid = String(body?.id || '').trim() || `rule_${randHex(5)}`;
+      const pol = ['deny', 'ask', 'allow'].includes(String(body?.policy || '').toLowerCase()) ? String(body.policy).toLowerCase() : 'ask';
+      const rule = {
+        id: rid,
+        priority: Math.max(0, Math.min(1000, Number(body?.priority ?? 50) || 50)),
+        name,
+        tool: String(body?.tool || '*').trim() || '*',
+        pattern,
+        policy: pol,
+        enabled: body?.enabled !== false,
+        description: String(body?.description || '').trim(),
+      };
+      const idx = state.guardRules.findIndex((r) => r.id === rid);
+      if (idx >= 0) state.guardRules[idx] = rule;
+      else state.guardRules.push(rule);
+      return jsonResponse({ ok: true, rule: viewGuardRule(rule), guard_rules: state.guardRules.map(viewGuardRule) });
+    }
+    if (method === 'POST' && path === '/api/agent/guard/test') {
+      let argsVal = body?.args;
+      if (typeof argsVal === 'string') {
+        try { argsVal = argsVal.trim() ? JSON.parse(argsVal) : {}; } catch { argsVal = { _raw: argsVal }; }
+      }
+      return jsonResponse(evaluateDemoGuard(body?.tool || '*', argsVal || {}));
+    }
+    const mGuardDel = path.match(/^\/api\/agent\/guard\/([^/]+)$/);
+    if (method === 'DELETE' && (mGuardDel || path === '/api/agent/guard')) {
+      const rid = mGuardDel ? decodeURIComponent(mGuardDel[1]) : String(searchParams.get('id') || body?.id || '').trim();
+      const before = state.guardRules.length;
+      state.guardRules = state.guardRules.filter((r) => r.id !== rid);
+      if (state.guardRules.length === before && rid) {
+        return jsonResponse({ ok: false, error: L(`未找到拦截规则: ${rid}`, `Guard rule not found: ${rid}`) }, 404);
+      }
+      return jsonResponse({ ok: true, deleted: rid, guard_rules: state.guardRules.map(viewGuardRule) });
+    }
+    const mApproval = path.match(/^\/api\/agent\/approvals\/([^/]+)$/);
+    if (method === 'POST' && mApproval) {
+      const aid = decodeURIComponent(mApproval[1]);
+      const dec = ['approve', 'approved'].includes(String(body?.decision || '').trim().toLowerCase()) ? 'approved' : 'rejected';
+      const hit = state.approvals.find((a) => a.id === aid || a.approval_id === aid);
+      if (hit) {
+        hit.status = dec;
+        hit.decided_at = nowTime();
+        const sess = state.agentSessions.find((s) => s.id === hit.session_id);
+        if (sess && sess.status === 'waiting_approval') {
+          sess.status = 'done';
+          pushAgentEvent(sess, { type: 'approval_resolved', approval_id: aid, status: dec });
+        }
+      } else {
+        state.approvals.push({
+          id: aid,
+          approval_id: aid,
+          session_id: state.agentSessions[0]?.id || '',
+          tool: 'run_adapter_once',
+          tool_name: 'run_adapter_once',
+          rule_name: 'demo_approval',
+          status: dec,
+          created_at: nowTime(),
+          decided_at: nowTime(),
+        });
+      }
+      return jsonResponse({ ok: true, id: aid, status: dec });
     }
     const mSkill = path.match(/^\/api\/agent\/skills\/([^/]+)$/);
     if (mSkill) {
@@ -3038,7 +3591,7 @@
         llm_model: mod, llm_reasoning_effort: String(body?.llm_reasoning_effort || ''), model: mod,
         steps_count: 0, input_tokens: 0, output_tokens: 0,
         last_seq: 0, created_at: nowDateTime().slice(0, 16), updated_at: nowDateTime().slice(0, 16),
-        plan_steps: [], usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 }, messages: [], events: [],
+        plan_steps: [], usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 }, uploads: [], queued_messages: [], checkpoints: [], messages: [], events: [],
       };
       state.agentSessions.unshift(s);
       return jsonResponse({ ok: true, session: viewAgentSession(s) });
@@ -3059,6 +3612,9 @@
         created_at: nowDateTime().slice(0, 16), updated_at: nowDateTime().slice(0, 16),
         plan_steps: [{ id: 'hp1', title: L('按接力单上下文继续推进验证', 'Continue verification from imported handoff context'), _i18n_title: ['按接力单上下文继续推进验证', 'Continue verification from imported handoff context'], status: 'pending' }],
         usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
+        uploads: [],
+        queued_messages: [],
+        checkpoints: [],
         messages: [{ id: `m_h_${Date.now()}`, role: 'system', content: L('已从脱敏接力单导入会话上下文（纯前端演示）。', 'Imported session context from redacted handoff note (frontend demo).'), _i18n_content: ['已从脱敏接力单导入会话上下文（纯前端演示）。', 'Imported session context from redacted handoff note (frontend demo).'], ts: nowDateTime() }],
         events: [],
       };
@@ -3131,6 +3687,9 @@
         status: 'idle',
         error: '',
         messages: newMsgs,
+        uploads: Array.isArray(orig.uploads) ? JSON.parse(JSON.stringify(orig.uploads)) : [],
+        queued_messages: [],
+        checkpoints: [],
         events: [],
         last_seq: 0,
         steps_count: newMsgs.filter((m) => m.role === 'tool').length,
@@ -3196,8 +3755,192 @@
       const content = String(body?.content || body?.message || '').trim();
       const targetUrl = String(body?.target_url || '').trim();
       if (!content) return jsonResponse({ error: L('请输入指令', 'Please enter an instruction') }, 400);
+      if (sess.status === 'running' && String(body?.mode || '').toLowerCase() === 'queue') {
+        sess.queued_messages = Array.isArray(sess.queued_messages) ? sess.queued_messages : [];
+        const qItem = {
+          id: `q_${randHex(5)}`,
+          content,
+          target_url: targetUrl,
+          llm_profile_id: String(body?.llm_profile_id || ''),
+          llm_model: String(body?.llm_model || ''),
+          goal_mode: Boolean(body?.goal_mode),
+          ts: nowTime(),
+        };
+        sess.queued_messages.push(qItem);
+        pushAgentEvent(sess, { type: 'queue_updated', queued_messages: sess.queued_messages.slice() });
+        return jsonResponse({ ok: true, queued: true, item: qItem, queued_messages: sess.queued_messages.slice(), session: viewAgentSession(sess) });
+      }
       startSimulatedAgentTurn(sess, content, targetUrl);
       return jsonResponse({ ok: true, session: agentSummary(sess) });
+    }
+    const mAgCps = path.match(/^\/api\/agent\/sessions\/([^/]+)\/checkpoints$/);
+    if (method === 'GET' && mAgCps) {
+      const sid = decodeURIComponent(mAgCps[1]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      const cps = Array.isArray(sess.checkpoints) ? sess.checkpoints : [];
+      return jsonResponse({ ok: true, session_id: sid, count: cps.length, checkpoints: cps });
+    }
+    const mAgCpRestore = path.match(/^\/api\/agent\/sessions\/([^/]+)\/checkpoints\/([^/]+)\/restore$/);
+    if (method === 'POST' && mAgCpRestore) {
+      const sid = decodeURIComponent(mAgCpRestore[1]);
+      const cpId = decodeURIComponent(mAgCpRestore[2]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      sess.checkpoints = Array.isArray(sess.checkpoints) ? sess.checkpoints : [];
+      const hit = sess.checkpoints.find((c) => c.id === cpId) || sess.checkpoints[0];
+      const backupId = `pre_restore_${randHex(4)}`;
+      const proj = hit?.site || 'acmespeech';
+      const file = hit?.file || `sites/${proj}.py`;
+      const lines = Number(hit?.lines_before || 48);
+      sess.checkpoints.unshift({
+        id: backupId,
+        site: proj,
+        file,
+        kind: 'pre_restore',
+        existed_before: true,
+        created_at: nowDateTime(),
+        lines_before: lines,
+        lines_after: lines,
+      });
+      pushAgentEvent(sess, {
+        type: 'system_msg',
+        content: L(`已将 ${file} 回滚至检查点 ${cpId}（备份 ${backupId} · 演示模拟）`, `Restored ${file} to checkpoint ${cpId} (backup ${backupId} · Demo)`),
+      });
+      return jsonResponse({
+        ok: true,
+        session_id: sid,
+        checkpoint_id: cpId,
+        backup_checkpoint_id: backupId,
+        project: proj,
+        file,
+        deleted: false,
+        restored_lines: lines,
+      });
+    }
+    const mAgUpload = path.match(/^\/api\/agent\/sessions\/([^/]+)\/upload$/);
+    if (method === 'POST' && mAgUpload) {
+      const sid = decodeURIComponent(mAgUpload[1]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      const rawName = String(body?.filename || body?.name || 'upload.txt').replace(/^.*[\\/]/, '');
+      const safeName = rawName.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+|[._]+$/g, '') || 'upload.txt';
+      const b64 = String(body?.content_b64 || body?.content_base64 || '');
+      const approxBytes = b64 ? Math.max(0, Math.floor((b64.replace(/=+$/, '').length * 3) / 4)) : 0;
+      const fileMeta = {
+        name: safeName,
+        path: `results/agent_uploads/${sid}/${safeName}`,
+        size_bytes: approxBytes,
+        uploaded_at: nowDateTime(),
+      };
+      sess.uploads = Array.isArray(sess.uploads) ? sess.uploads.filter((u) => u.name !== safeName) : [];
+      sess.uploads.push(fileMeta);
+      pushAgentEvent(sess, { type: 'file_uploaded', file: fileMeta });
+      return jsonResponse({ ok: true, file: fileMeta, uploads: sess.uploads.slice() });
+    }
+    const mAgCompact = path.match(/^\/api\/agent\/sessions\/([^/]+)\/compact$/);
+    if (method === 'POST' && mAgCompact) {
+      const sid = decodeURIComponent(mAgCompact[1]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      if (sess.status === 'running') {
+        return jsonResponse({ ok: false, error: L('会话执行中，请等待完成或先停止后再压缩', 'Session is running; stop or wait before compacting') }, 409);
+      }
+      const beforeMsgs = (sess.messages || []).length;
+      const tokensBefore = Math.max(1200, Number(sess.context_tokens || sess.input_tokens || 4200));
+      const tokensAfter = Math.max(420, Math.round(tokensBefore * 0.28));
+      const customIns = String(body?.custom_instructions || '').trim();
+      const summaryText = L(
+        `## 上下文检查点（演示压缩）\n- 站点目标：\`${sess.target_url || 'https://console.acmespeech.example.com/signup'}\`\n- 已保留关键选择器、试跑结果与凭据落盘状态${customIns ? `\n- 聚焦指令：${customIns}` : ''}`,
+        `## Context Checkpoint (Demo Compaction)\n- Target: \`${sess.target_url || 'https://console.acmespeech.example.com/signup'}\`\n- Preserved verified selectors, test results & credential status${customIns ? `\n- Focus: ${customIns}` : ''}`
+      );
+      const compMsg = {
+        id: `cmp_${randHex(4)}`,
+        role: 'compaction',
+        content: summaryText,
+        tokens_before: tokensBefore,
+        tokens_after: tokensAfter,
+        dropped_messages: Math.max(1, beforeMsgs - 1),
+        kept_messages: Math.min(2, beforeMsgs),
+        touched_sites: ['acmespeech'],
+        touched_files: ['sites/acmespeech.py'],
+        auto: false,
+        custom_instructions: customIns,
+        model: sess.model || 'gpt-5.4-mini',
+        ts: nowTime(),
+      };
+      sess.messages.push(compMsg);
+      sess.context_tokens = tokensAfter;
+      sess.updated_at = nowDateTime().slice(0, 16);
+      pushAgentEvent(sess, { type: 'compaction', ...compMsg });
+      return jsonResponse({
+        ok: true,
+        compacted: true,
+        summary: summaryText,
+        tokens_before: tokensBefore,
+        tokens_after: tokensAfter,
+        dropped_messages: compMsg.dropped_messages,
+        kept_messages: compMsg.kept_messages,
+        touched_sites: compMsg.touched_sites,
+        touched_files: compMsg.touched_files,
+        before: beforeMsgs,
+        after: sess.messages.length,
+        message: L('已完成上下文真压缩（演示模拟）', 'Context compacted (Demo)'),
+        session: viewAgentSession(sess),
+      });
+    }
+    const mAgQueueBase = path.match(/^\/api\/agent\/sessions\/([^/]+)\/queue$/);
+    if (mAgQueueBase) {
+      const sid = decodeURIComponent(mAgQueueBase[1]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      sess.queued_messages = Array.isArray(sess.queued_messages) ? sess.queued_messages : [];
+      if (method === 'GET') {
+        return jsonResponse({ ok: true, session_id: sid, queued_messages: sess.queued_messages.slice() });
+      }
+      if (method === 'POST') {
+        const content = String(body?.content || body?.message || '').trim();
+        if (!content) return jsonResponse({ ok: false, error: L('排队指令不能为空', 'Queued message cannot be empty') }, 400);
+        const qItem = {
+          id: `q_${randHex(5)}`,
+          content,
+          target_url: String(body?.target_url || '').trim(),
+          llm_profile_id: String(body?.llm_profile_id || ''),
+          llm_model: String(body?.llm_model || ''),
+          goal_mode: Boolean(body?.goal_mode),
+          ts: nowTime(),
+        };
+        sess.queued_messages.push(qItem);
+        pushAgentEvent(sess, { type: 'queue_updated', queued_messages: sess.queued_messages.slice() });
+        return jsonResponse({ ok: true, session_id: sid, item: qItem, queued_messages: sess.queued_messages.slice() });
+      }
+    }
+    const mAgQueueSteer = path.match(/^\/api\/agent\/sessions\/([^/]+)\/queue\/([^/]+)\/steer$/);
+    if (method === 'POST' && mAgQueueSteer) {
+      const sid = decodeURIComponent(mAgQueueSteer[1]);
+      const qid = decodeURIComponent(mAgQueueSteer[2]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      sess.queued_messages = Array.isArray(sess.queued_messages) ? sess.queued_messages : [];
+      const idx = sess.queued_messages.findIndex((q) => q.id === qid);
+      const item = idx >= 0 ? sess.queued_messages.splice(idx, 1)[0] : null;
+      const snap = sess.queued_messages.slice();
+      pushAgentEvent(sess, { type: 'queue_updated', queued_messages: snap });
+      if (item && item.content && sess.status !== 'running') {
+        startSimulatedAgentTurn(sess, item.content, item.target_url || '');
+      }
+      return jsonResponse({ ok: true, steered: true, queued_messages: snap, session: viewAgentSession(sess) });
+    }
+    const mAgQueueDel = path.match(/^\/api\/agent\/sessions\/([^/]+)\/queue\/([^/]+)$/);
+    if (method === 'DELETE' && mAgQueueDel) {
+      const sid = decodeURIComponent(mAgQueueDel[1]);
+      const qid = decodeURIComponent(mAgQueueDel[2]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      sess.queued_messages = (Array.isArray(sess.queued_messages) ? sess.queued_messages : []).filter((q) => q.id !== qid);
+      const snap = sess.queued_messages.slice();
+      pushAgentEvent(sess, { type: 'queue_updated', queued_messages: snap });
+      return jsonResponse({ ok: true, session_id: sid, queued_messages: snap });
     }
     const mAgStop = path.match(/^\/api\/agent\/sessions\/([^/]+)\/stop$/);
     if (method === 'POST' && mAgStop) {
@@ -3246,6 +3989,16 @@
       return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
     }
 
+    const mAgBtwSync = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-question$/);
+    if (method === 'POST' && mAgBtwSync) {
+      const q = String(body?.question || '');
+      const answer = L(
+        `关于「${q}」：当前为纯前端静态演示站，展示与 Studio 一致的 \`/btw\` 旁路答疑交互；本地运行后将连接真实大模型上下文解答。`,
+        `Regarding "${q}": this is a pure-frontend static demo showcasing Studio's \`/btw\` side-question flow. Run locally to query your real LLM with live session context.`
+      );
+      return jsonResponse({ ok: true, question: q, answer, model: 'deepseek-chat', latency_ms: 195 });
+    }
+
     return jsonResponse({ ok: false, error: `Demo route not found: ${method} ${path}` }, 404);
   }
 
@@ -3256,11 +4009,17 @@
       throw new Error(`Fetch unavailable for ${input}`);
     }
     const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    let accept = '';
+    try {
+      const hdrs = (init && init.headers) || (input && input.headers);
+      if (hdrs instanceof Headers) accept = hdrs.get('accept') || '';
+      else if (hdrs && typeof hdrs === 'object') accept = String(hdrs.Accept || hdrs.accept || '');
+    } catch {}
     let body = {};
     if (init && typeof init.body === 'string') {
       try { body = JSON.parse(init.body); } catch { body = {}; }
     }
     await new Promise((r) => setTimeout(r, 30));
-    return handleApi(method, parsed.path, parsed.searchParams, body);
+    return handleApi(method, parsed.path, parsed.searchParams, body, accept);
   };
 })();
