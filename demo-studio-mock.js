@@ -784,6 +784,8 @@
     activeAgentSid: '',
     agentTimers: [],
     agentSubscribers: new Map(),
+    sideQuestionStreams: new Map(),
+    fleetConfigs: {},
   };
 
   function viewProxyEntry(p) {
@@ -930,6 +932,21 @@
     if (_i18n_thinking) out.thinking = L(_i18n_thinking[0], _i18n_thinking[1]);
     return out;
   }
+  function viewSideTool(t) {
+    if (!t) return t;
+    const { _i18n_thinking, ...rest } = t;
+    return _i18n_thinking ? { ...rest, thinking: L(_i18n_thinking[0], _i18n_thinking[1]) } : rest;
+  }
+  function viewSideQuestion(sq) {
+    if (!sq) return sq;
+    const { _i18n_question, _i18n_answer, _i18n_thinking, ...rest } = sq;
+    const out = { ...rest };
+    if (_i18n_question) out.question = L(_i18n_question[0], _i18n_question[1]);
+    if (_i18n_answer) out.answer = L(_i18n_answer[0], _i18n_answer[1]);
+    if (_i18n_thinking) out.thinking = L(_i18n_thinking[0], _i18n_thinking[1]);
+    if (Array.isArray(rest.tools)) out.tools = rest.tools.map(viewSideTool);
+    return out;
+  }
   function viewAgentSession(s) {
     if (!s) return s;
     const { _i18n_title, ...rest } = s;
@@ -944,6 +961,7 @@
       title: _i18n_title ? L(_i18n_title[0], _i18n_title[1]) : rest.title,
       plan_steps: Array.isArray(rest.plan_steps) ? rest.plan_steps.map(viewAgentPlanStep) : [],
       messages: Array.isArray(rest.messages) ? rest.messages.map(viewAgentMessage) : [],
+      side_questions: Array.isArray(rest.side_questions) ? rest.side_questions.map(viewSideQuestion) : [],
     };
   }
 
@@ -1004,24 +1022,29 @@
           },
           {
             id: 'm2', role: 'tool', tool_call_id: 'tc_ac_1', tool_name: 'probe_url', status: 'done', ok: true, duration_ms: 680,
+            thinking: '先调用 probe_url 检查 AcmeSpeech 注册页 DOM 选择器与防护信号，确认是否存在隐藏 Turnstile 或可直接走邮件 OTP + REST 协议提 Key。',
+            _i18n_thinking: [
+              '先调用 probe_url 检查 AcmeSpeech 注册页 DOM 选择器与防护信号，确认是否存在隐藏 Turnstile 或可直接走邮件 OTP + REST 协议提 Key。',
+              'Call probe_url first to inspect AcmeSpeech signup selectors and defense signals, confirming whether Turnstile is present or an email OTP + REST key-minting fast path applies.',
+            ],
             tool_args: { url: 'https://console.acmespeech.example.com/signup' },
             tool_result: JSON.stringify({ detected_count: 3, signals: ['Email OTP Flow', 'REST API Key Minting'], selectors: { email: '#email', password: '#new-password' } }, null, 2),
             ts: `${todayStr} 20:05:14`,
           },
           {
             id: 'm3', role: 'tool', tool_call_id: 'tc_ac_2', tool_name: 'run_adapter_once', status: 'done', ok: true, duration_ms: 11420,
+            thinking: '已确认 #email / #new-password 选择器与 6 位 OTP 链路，无需第三方打码；直接通过 run_adapter_once 单线程试跑 1 号，验证 REST 接口签发 40 位示例 API Key 并回读落盘。',
+            _i18n_thinking: [
+              '已确认 #email / #new-password 选择器与 6 位 OTP 链路，无需第三方打码；直接通过 run_adapter_once 单线程试跑 1 号，验证 REST 接口签发 40 位示例 API Key 并回读落盘。',
+              'Confirmed #email / #new-password selectors and the 6-digit OTP flow without paid solvers; run run_adapter_once in single-thread mode to verify 40-char REST API Key minting and ledger persistence.',
+            ],
             tool_args: { adapter: 'acmespeech' },
             tool_result: JSON.stringify({ ok: true, email: 'hannah.callahan42@demo-mail.test', api_key: 'ac_demo_9f4a...2d14', mode: 'synthetic_demo' }, null, 2),
             ts: `${todayStr} 20:05:26`,
           },
           {
-            id: 'm4', role: 'assistant', model: 'deepseek-chat',
-            thinking: '已通过 probe_url 确认虚拟演示站 #email 与 #new-password 选择器以及 OTP 提 Key 链路；调用 run_adapter_once 模拟 11.4s 产出 40 位示例 API Key。',
-            _i18n_thinking: [
-              '已通过 probe_url 确认虚拟演示站 #email 与 #new-password 选择器以及 OTP 提 Key 链路；调用 run_adapter_once 模拟 11.4s 产出 40 位示例 API Key。',
-              'Confirmed #email and #new-password selectors and the OTP-to-Key flow via probe_url; run_adapter_once simulated a 40-char sample API Key in 11.4s.',
-            ],
-            metrics: { model: 'deepseek-chat', input_tokens: 4820, output_tokens: 1140, cache_read_tokens: 3900, cache_hit_pct: 81, tok_s: 158.4, ttft_ms: 420, latency_ms: 5200 },
+            id: 'm4', role: 'assistant', model: 'gpt-5.4-mini',
+            metrics: { model: 'gpt-5.4-mini', input_tokens: 4820, output_tokens: 1140, cache_read_tokens: 3900, cache_hit_pct: 81, tok_s: 158.4, ttft_ms: 420, latency_ms: 5200 },
             content:
               '### AcmeSpeech 虚拟示例站注册与提 Key 演示完成\n\n' +
               '| 检查项 | 演示结果 | 备注 |\n' +
@@ -1034,7 +1057,7 @@
               'resp = session.post(f"{API}/projects/default/keys", json={"name": "RegisterHub-Demo"})\n' +
               'api_key = resp.json()["key"]\n' +
               '```\n\n' +
-              '> 提示：你可以在下方直接输入任意虚拟 URL 或问题，体验 **实时流式 Markdown 排版** 与 **可折叠工具调用流**（纯前端模拟）。',
+              '> 提示：你可以在下方直接输入任意虚拟 URL 或问题，体验 **实时流式 Markdown 排版**、**工具包内联思考折叠** 与 **右侧无限步数旁路提问**（纯前端模拟）。',
             _i18n_content: [
               '### AcmeSpeech 虚拟示例站注册与提 Key 演示完成\n\n' +
               '| 检查项 | 演示结果 | 备注 |\n' +
@@ -1047,7 +1070,7 @@
               'resp = session.post(f"{API}/projects/default/keys", json={"name": "RegisterHub-Demo"})\n' +
               'api_key = resp.json()["key"]\n' +
               '```\n\n' +
-              '> 提示：你可以在下方直接输入任意虚拟 URL 或问题，体验 **实时流式 Markdown 排版** 与 **可折叠工具调用流**（纯前端模拟）。',
+              '> 提示：你可以在下方直接输入任意虚拟 URL 或问题，体验 **实时流式 Markdown 排版**、**工具包内联思考折叠** 与 **右侧无限步数旁路提问**（纯前端模拟）。',
               '### AcmeSpeech Synthetic Demo Signup & Key Mint Complete\n\n' +
               '| Check | Demo Result | Notes |\n' +
               '| :--- | :--- | :--- |\n' +
@@ -1059,9 +1082,77 @@
               'resp = session.post(f"{API}/projects/default/keys", json={"name": "RegisterHub-Demo"})\n' +
               'api_key = resp.json()["key"]\n' +
               '```\n\n' +
-              '> Tip: Enter any synthetic URL or question below to try **live streaming Markdown rendering** and **collapsible tool call streams** (100% client-side simulation).',
+              '> Tip: Enter any synthetic URL or question below to try **live streaming Markdown rendering**, **in-pack folded thinking**, and **unlimited-step side Q&A** (100% client-side simulation).',
             ],
             ts: `${todayStr} 20:05:32`,
+          },
+        ],
+        side_questions: [
+          {
+            id: 'btw_demo_1',
+            question: '为什么 AcmeSpeech 提 Key 走纯 REST 而不是浏览器点击？顺便帮我查下内置代理池余量。',
+            _i18n_question: [
+              '为什么 AcmeSpeech 提 Key 走纯 REST 而不是浏览器点击？顺便帮我查下内置代理池余量。',
+              'Why does AcmeSpeech mint keys via pure REST instead of browser clicks? Also check the built-in proxy pool capacity.',
+            ],
+            thinking: '先通过 read_adapter 核对 sites/acmespeech.py 的提 Key 实现，确认是否完全复用会话直接 POST /projects/default/keys。\n\n再调用 manage_builtin_proxies 盘点当前内置代理池中住宅网关与静态节点的可用余量，一次性给出完整结论。',
+            _i18n_thinking: [
+              '先通过 read_adapter 核对 sites/acmespeech.py 的提 Key 实现，确认是否完全复用会话直接 POST /projects/default/keys。\n\n再调用 manage_builtin_proxies 盘点当前内置代理池中住宅网关与静态节点的可用余量，一次性给出完整结论。',
+              'Call read_adapter first to inspect sites/acmespeech.py and confirm key minting posts directly to /projects/default/keys.\n\nNext call manage_builtin_proxies to check residential gateway and static node availability before answering.',
+            ],
+            tools: [
+              {
+                id: 'btw_tc_1',
+                name: 'read_adapter',
+                args: { adapter: 'acmespeech' },
+                ok: true,
+                status: 'done',
+                duration_ms: 96,
+                thinking: '先通过 read_adapter 核对 sites/acmespeech.py 的提 Key 实现，确认是否完全复用会话直接 POST /projects/default/keys。',
+                _i18n_thinking: [
+                  '先通过 read_adapter 核对 sites/acmespeech.py 的提 Key 实现，确认是否完全复用会话直接 POST /projects/default/keys。',
+                  'Call read_adapter first to inspect sites/acmespeech.py and confirm key minting posts directly to /projects/default/keys.',
+                ],
+                output: JSON.stringify({ file: 'sites/acmespeech.py', lines: 53, key_endpoint: 'POST /v1/projects/default/keys', mode: 'pure_rest' }, null, 2),
+                ts: `${todayStr} 20:06:12`,
+              },
+              {
+                id: 'btw_tc_2',
+                name: 'manage_builtin_proxies',
+                args: { action: 'stats' },
+                ok: true,
+                status: 'done',
+                duration_ms: 118,
+                thinking: '再调用 manage_builtin_proxies 盘点当前内置代理池中住宅网关与静态节点的可用余量，一次性给出完整结论。',
+                _i18n_thinking: [
+                  '再调用 manage_builtin_proxies 盘点当前内置代理池中住宅网关与静态节点的可用余量，一次性给出完整结论。',
+                  'Next call manage_builtin_proxies to check residential gateway and static node availability before answering.',
+                ],
+                output: JSON.stringify({ total: 6, available: 5, residential: 4, browser_compatible: 5 }, null, 2),
+                ts: `${todayStr} 20:06:13`,
+              },
+            ],
+            answer:
+              '已通过旁路**无限步数全工具通道**（`max_steps=0`，不污染主上下文）完成两项核查：\n\n' +
+              '1. **纯 REST 提 Key 原因**：`sites/acmespeech.py` 在 6 位 OTP 校验后直接调用 `POST /v1/projects/default/keys`，省去控制台前端 SPA 渲染与按钮抖动，耗时稳定在 ~11s 且不依赖 DOM 选择器变更。\n' +
+              '2. **内置代理池余量**：共 6 条配置、**5 条在线可用**（其中 4 条原生住宅出口，浏览器兼容性 100%）。',
+            _i18n_answer: [
+              '已通过旁路**无限步数全工具通道**（`max_steps=0`，不污染主上下文）完成两项核查：\n\n' +
+              '1. **纯 REST 提 Key 原因**：`sites/acmespeech.py` 在 6 位 OTP 校验后直接调用 `POST /v1/projects/default/keys`，省去控制台前端 SPA 渲染与按钮抖动，耗时稳定在 ~11s 且不依赖 DOM 选择器变更。\n' +
+              '2. **内置代理池余量**：共 6 条配置、**5 条在线可用**（其中 4 条原生住宅出口，浏览器兼容性 100%）。',
+              'Verified both checks through the **unlimited-step tool-parity side channel** (`max_steps=0`, isolated from main context):\n\n' +
+              '1. **Why pure REST for key minting**: After 6-digit OTP verification, `sites/acmespeech.py` calls `POST /v1/projects/default/keys` directly, avoiding dashboard SPA rendering overhead and brittle DOM clicks.\n' +
+              '2. **Built-in proxy pool capacity**: 6 configured entries, **5 online & ready** (4 native residential exits, 100% browser-compatible).',
+            ],
+            model: 'gpt-5.4-mini',
+            latency_ms: 1460,
+            ttft_ms: 310,
+            tok_s: 162.5,
+            input_tokens: 2180,
+            output_tokens: 340,
+            cache_read_tokens: 1820,
+            cache_hit_pct: 83,
+            ts: `${todayStr} 20:06:15`,
           },
         ],
         events: [],
@@ -1105,14 +1196,30 @@
             ts: `${todayStr} 18:30:10`,
           },
           {
+            id: 'qm1_t', role: 'tool', tool_call_id: 'tc_sl_0', tool_name: 'read_failures', status: 'done', ok: true, duration_ms: 210,
+            thinking: '先读取最近失败日志，核对滑块背景图宽度与拼图块起始 X 偏移量是否受 DPR 缩放影响。',
+            _i18n_thinking: [
+              '先读取最近失败日志，核对滑块背景图宽度与拼图块起始 X 偏移量是否受 DPR 缩放影响。',
+              'Inspect recent failure logs first to check whether slider background width and initial piece X-offset were skewed by DPR scaling.',
+            ],
+            tool_args: { site: 'slidersandbox', limit: 5 },
+            tool_result: JSON.stringify({ recent_count: 1, last_offset_px: 10, suggested_canny: [100, 200] }, null, 2),
+            ts: `${todayStr} 18:30:12`,
+          },
+          {
             id: 'qm2', role: 'tool', tool_call_id: 'tc_sl_1', tool_name: 'run_adapter_once', status: 'done', ok: true, duration_ms: 13800,
+            thinking: '校准 10px 边距偏移与 Canny(100,200) 双通匹配后，单线程复测 1 号确认轨迹一次过盾。',
+            _i18n_thinking: [
+              '校准 10px 边距偏移与 Canny(100,200) 双通匹配后，单线程复测 1 号确认轨迹一次过盾。',
+              'After calibrating the 10px margin offset and Canny(100,200) dual-pass matching, run 1 single-thread test to confirm first-try clearance.',
+            ],
             tool_args: { adapter: 'slidersandbox' },
             tool_result: JSON.stringify({ ok: true, predicted_x: 164, score: 0.941, email: 'elena.merc24@example.org' }, null, 2),
             ts: `${todayStr} 18:30:24`,
           },
           {
-            id: 'qm3', role: 'assistant', model: 'deepseek-chat',
-            metrics: { model: 'deepseek-chat', input_tokens: 3190, output_tokens: 740, cache_read_tokens: 2400, cache_hit_pct: 75, tok_s: 142.1, ttft_ms: 390, latency_ms: 4100 },
+            id: 'qm3', role: 'assistant', model: 'gpt-5.4-mini',
+            metrics: { model: 'gpt-5.4-mini', input_tokens: 3190, output_tokens: 740, cache_read_tokens: 2400, cache_hit_pct: 75, tok_s: 142.1, ttft_ms: 390, latency_ms: 4100 },
             content: '已完成 **SliderSandbox** 离线 OpenCV 双通边缘滑块求解验证，匹配置信度 `0.941`，单号复测一次通过。',
             _i18n_content: [
               '已完成 **SliderSandbox** 离线 OpenCV 双通边缘滑块求解验证，匹配置信度 `0.941`，单号复测一次通过。',
@@ -1121,6 +1228,7 @@
             ts: `${todayStr} 18:30:29`,
           },
         ],
+        side_questions: [],
         events: [],
       },
     ];
@@ -2120,23 +2228,29 @@
     };
     state.agentTimers = [];
 
-    // 1. Live thinking delta + Plan + Tool 1
+    const think1Zh = `正在分析目标指令「${content.slice(0, 40)}」，先调用 probe_url 探测 ${urlDisplay} 的表单选择器与防护特征。`;
+    const think1En = `Analyzing instruction "${content.slice(0, 40)}"; calling probe_url to inspect form selectors and anti-bot signals on ${urlDisplay}.`;
+    const think2Zh = `已确认 ${urlDisplay} 表单结构与快通道策略，直接单线程调用 run_adapter_once 验证成号与示例 Key 产出。`;
+    const think2En = `Confirmed form structure and fast-lane strategy for ${urlDisplay}; running run_adapter_once in single-thread mode to verify signup and sample Key output.`;
+
+    // 1. Live thinking delta + Plan + Tool 1 (thinking folded inside tool pack)
     schedule(140, () => {
       sess.plan_steps = makePlan(0, 0);
       const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
       pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
       pushAgentEvent(sess, {
         type: 'thinking_delta',
-        delta: L(
-          `正在分析目标指令「${content.slice(0, 40)}」，准备先探测 ${urlDisplay} 的表单选择器与人机防护特征…`,
-          `Analyzing instruction "${content.slice(0, 40)}"; probing form selectors and anti-bot signals on ${urlDisplay}...`
-        ),
+        delta: L(think1Zh, think1En),
       });
     });
     schedule(520, () => {
-      const tm = { id: `m_t_${cid1}`, role: 'tool', tool_call_id: cid1, tool_name: 'probe_url', tool_args: { url: urlDisplay }, status: 'running', ts: nowDateTime() };
+      const tm = {
+        id: `m_t_${cid1}`, role: 'tool', tool_call_id: cid1, tool_name: 'probe_url',
+        tool_args: { url: urlDisplay }, thinking: L(think1Zh, think1En), _i18n_thinking: [think1Zh, think1En],
+        status: 'running', ts: nowDateTime(),
+      };
       sess.messages.push(tm);
-      pushAgentEvent(sess, { type: 'tool_start', call_id: cid1, tool_call_id: cid1, tool_name: 'probe_url', name: 'probe_url', args: tm.tool_args });
+      pushAgentEvent(sess, { type: 'tool_start', call_id: cid1, tool_call_id: cid1, tool_name: 'probe_url', name: 'probe_url', args: tm.tool_args, thinking: L(think1Zh, think1En) });
     });
     schedule(1180, () => {
       const resObj = {
@@ -2150,14 +2264,18 @@
       const resStr = JSON.stringify(resObj, null, 2);
       const tm = sess.messages.find((m) => m.tool_call_id === cid1);
       if (tm) { tm.status = 'done'; tm.ok = true; tm.duration_ms = 640; tm.tool_result = resStr; }
-      pushAgentEvent(sess, { type: 'tool_end', call_id: cid1, tool_call_id: cid1, tool_name: 'probe_url', name: 'probe_url', ok: true, status: 'done', duration_ms: 640, result: resStr, output: resStr });
+      pushAgentEvent(sess, { type: 'tool_end', call_id: cid1, tool_call_id: cid1, tool_name: 'probe_url', name: 'probe_url', ok: true, status: 'done', duration_ms: 640, thinking: L(think1Zh, think1En), result: resStr, output: resStr });
       sess.plan_steps = makePlan(2, 2);
       const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
       pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
 
-      const tm2 = { id: `m_t_${cid2}`, role: 'tool', tool_call_id: cid2, tool_name: 'run_adapter_once', tool_args: { adapter: slug }, status: 'running', ts: nowDateTime() };
+      const tm2 = {
+        id: `m_t_${cid2}`, role: 'tool', tool_call_id: cid2, tool_name: 'run_adapter_once',
+        tool_args: { adapter: slug }, thinking: L(think2Zh, think2En), _i18n_thinking: [think2Zh, think2En],
+        status: 'running', ts: nowDateTime(),
+      };
       sess.messages.push(tm2);
-      pushAgentEvent(sess, { type: 'tool_start', call_id: cid2, tool_call_id: cid2, tool_name: 'run_adapter_once', name: 'run_adapter_once', args: tm2.tool_args });
+      pushAgentEvent(sess, { type: 'tool_start', call_id: cid2, tool_call_id: cid2, tool_name: 'run_adapter_once', name: 'run_adapter_once', args: tm2.tool_args, thinking: L(think2Zh, think2En) });
     });
 
     // 2. Tool 2 finishes + Real-time chunked Markdown text_delta stream!
@@ -2200,7 +2318,7 @@
       const resStr = JSON.stringify({ ok: true, mode: 'frontend_demo', email: simProf.email, api_key: maskKey(simKey) }, null, 2);
       const tm2 = sess.messages.find((m) => m.tool_call_id === cid2);
       if (tm2) { tm2.status = 'done'; tm2.ok = true; tm2.duration_ms = 730; tm2.tool_result = resStr; }
-      pushAgentEvent(sess, { type: 'tool_end', call_id: cid2, tool_call_id: cid2, tool_name: 'run_adapter_once', name: 'run_adapter_once', ok: true, status: 'done', duration_ms: 730, result: resStr, output: resStr });
+      pushAgentEvent(sess, { type: 'tool_end', call_id: cid2, tool_call_id: cid2, tool_name: 'run_adapter_once', name: 'run_adapter_once', ok: true, status: 'done', duration_ms: 730, thinking: L(think2Zh, think2En), result: resStr, output: resStr });
 
       state.accounts.unshift({
         id: `acc_${Date.now()}`, project: slug, email: simProf.email, password: makePassword(14),
@@ -2239,14 +2357,10 @@
           input_tokens: sess.input_tokens, output_tokens: sess.output_tokens, total_tokens: sess.input_tokens + sess.output_tokens,
           cache_read_tokens: sess.cache_read_tokens, last_tok_s: 164.8, last_ttft_ms: 380,
         };
-        const thinkZh = `已探测 ${urlDisplay} 并完成单线程模拟试跑验收，产出示例账号 ${simProf.email}。`;
-        const thinkEn = `Probed ${urlDisplay} and completed single-thread simulated verification; generated demo account ${simProf.email}.`;
         const asstMsg = {
-          id: `m_a_${Date.now()}`, role: 'assistant', model: 'deepseek-chat', content: fullReply,
+          id: `m_a_${Date.now()}`, role: 'assistant', model: sess.llm_model || 'gpt-5.4-mini', content: fullReply,
           _i18n_content: [fullReplyZh, fullReplyEn],
-          thinking: L(thinkZh, thinkEn),
-          _i18n_thinking: [thinkZh, thinkEn],
-          metrics: { model: 'deepseek-chat', input_tokens: 1840, output_tokens: 460, cache_read_tokens: 1480, cache_hit_pct: 80, tok_s: 164.8, ttft_ms: 380, latency_ms: 2800 },
+          metrics: { model: sess.llm_model || 'gpt-5.4-mini', input_tokens: 1840, output_tokens: 460, cache_read_tokens: 1480, cache_hit_pct: 80, tok_s: 164.8, ttft_ms: 380, latency_ms: 2800 },
           ts: nowDateTime(),
         };
         sess.messages.push(asstMsg);
@@ -2275,13 +2389,41 @@
   }
 
   // ==================== Studio API Dispatcher ====================
-  async function handleApi(method, path, searchParams, body, accept = '') {
+  async function handleApi(method, path, searchParams, body, accept = '', signal = null) {
     // 0. Auth / Stream Ticket
     if (method === 'POST' && path === '/api/auth/stream-ticket') {
       return jsonResponse({ ok: true, ticket: `demo_st_${randHex(16)}`, expires_in: 60 });
     }
     if (method === 'GET' && path === '/api/auth/status') {
-      return jsonResponse({ initialized: true, env_managed: false, demo_mode: true });
+      return jsonResponse({
+        auth_required: false,
+        authenticated: true,
+        initialized: true,
+        env_managed: false,
+        demo_mode: true,
+      });
+    }
+    if (method === 'GET' && path === '/api/auth/me') {
+      return jsonResponse({
+        ok: true,
+        authenticated: true,
+        auth_required: false,
+        initialized: true,
+        user: 'demo',
+        username: 'demo',
+        role: 'demo',
+        demo_mode: true,
+      });
+    }
+    if (method === 'POST' && (path === '/api/auth/login' || path === '/api/auth/setup')) {
+      return jsonResponse({
+        ok: true,
+        authenticated: true,
+        auth_required: false,
+        initialized: true,
+        token: `demo_tok_${randHex(16)}`,
+        demo_mode: true,
+      });
     }
 
     // 1. Meta & Dashboard
@@ -2377,6 +2519,67 @@
     }
     if (method === 'GET' && path === '/api/fleet/external-running') return jsonResponse({ items: [] });
     if (method === 'GET' && path === '/api/fleet/queue') return jsonResponse({ queue_text: '', count: 0 });
+    const getFleetCfg = (proj) => {
+      if (!state.fleetConfigs[proj]) {
+        const ad = state.adapters.find((a) => a.name === proj);
+        state.fleetConfigs[proj] = {
+          config_text: JSON.stringify({
+            site: proj,
+            target_url: ad?.target_url || `https://${proj}.example.com/signup`,
+            concurrency: 1,
+            headless: false,
+            mail_provider: 'builtin',
+            proxy_mode: 'builtin',
+            delay_between_s: 0.5,
+          }, null, 2),
+          queue_lines: [
+            `demo.queue.01@${proj}-demo.test`,
+            `demo.queue.02@${proj}-demo.test`,
+            `demo.queue.03@${proj}-demo.test`,
+          ],
+        };
+      }
+      return state.fleetConfigs[proj];
+    };
+    const mFlCfg = path.match(/^\/api\/fleet\/([^/]+)\/config$/);
+    if (mFlCfg) {
+      const proj = decodeURIComponent(mFlCfg[1]);
+      const cfg = getFleetCfg(proj);
+      if (method === 'GET') {
+        const fullQueue = ['1', 'true', 'yes'].includes(String(searchParams.get('full_queue') || '').trim().toLowerCase());
+        const queueLines = Array.isArray(cfg.queue_lines) ? cfg.queue_lines : [];
+        return jsonResponse({
+          ok: true,
+          project: proj,
+          config_text: cfg.config_text,
+          queue_text: queueLines.join('\n'),
+          queue_count: queueLines.length,
+          queue_truncated: false,
+          full_queue: fullQueue,
+        });
+      }
+      if (method === 'POST' || method === 'PUT') {
+        const nextText = String(body?.config_text || '').trim();
+        try { JSON.parse(nextText || '{}'); } catch (e) {
+          return jsonResponse({ ok: false, error: L(`JSON 语法错误: ${e.message}`, `Invalid JSON: ${e.message}`) }, 400);
+        }
+        cfg.config_text = nextText || '{}';
+        return jsonResponse({ ok: true, project: proj, config_text: cfg.config_text });
+      }
+    }
+    const mFlQueue = path.match(/^\/api\/fleet\/([^/]+)\/queue$/);
+    if (mFlQueue) {
+      const proj = decodeURIComponent(mFlQueue[1]);
+      const cfg = getFleetCfg(proj);
+      if (method === 'GET') {
+        return jsonResponse({ ok: true, project: proj, queue_text: cfg.queue_lines.join('\n'), count: cfg.queue_lines.length, queue_count: cfg.queue_lines.length, queue_truncated: false });
+      }
+      if (method === 'POST' || method === 'PUT') {
+        const lines = String(body?.queue_text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        cfg.queue_lines = lines;
+        return jsonResponse({ ok: true, project: proj, count: lines.length, queue_count: lines.length });
+      }
+    }
     const mFlOpenPath = path.match(/^\/api\/fleet\/([^/]+)\/open-path$/);
     if (method === 'POST' && mFlOpenPath) {
       const proj = decodeURIComponent(mFlOpenPath[1]);
@@ -3591,7 +3794,7 @@
         llm_model: mod, llm_reasoning_effort: String(body?.llm_reasoning_effort || ''), model: mod,
         steps_count: 0, input_tokens: 0, output_tokens: 0,
         last_seq: 0, created_at: nowDateTime().slice(0, 16), updated_at: nowDateTime().slice(0, 16),
-        plan_steps: [], usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 }, uploads: [], queued_messages: [], checkpoints: [], messages: [], events: [],
+        plan_steps: [], usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 }, uploads: [], queued_messages: [], checkpoints: [], messages: [], side_questions: [], events: [],
       };
       state.agentSessions.unshift(s);
       return jsonResponse({ ok: true, session: viewAgentSession(s) });
@@ -3616,6 +3819,7 @@
         queued_messages: [],
         checkpoints: [],
         messages: [{ id: `m_h_${Date.now()}`, role: 'system', content: L('已从脱敏接力单导入会话上下文（纯前端演示）。', 'Imported session context from redacted handoff note (frontend demo).'), _i18n_content: ['已从脱敏接力单导入会话上下文（纯前端演示）。', 'Imported session context from redacted handoff note (frontend demo).'], ts: nowDateTime() }],
+        side_questions: [],
         events: [],
       };
       state.agentSessions.unshift(s);
@@ -3690,6 +3894,7 @@
         uploads: Array.isArray(orig.uploads) ? JSON.parse(JSON.stringify(orig.uploads)) : [],
         queued_messages: [],
         checkpoints: [],
+        side_questions: [],
         events: [],
         last_seq: 0,
         steps_count: newMsgs.filter((m) => m.role === 'tool').length,
@@ -3971,19 +4176,144 @@
       const md = [`# ${vs.title}`, '', ...vs.messages.map((m) => `## ${m.role}\n${m.content || m.tool_result || ''}\n`)].join('\n');
       return jsonResponse({ ok: true, filename: `${sess.id}.md`, markdown: md });
     }
+    const mAgBtwStop = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-question\/stop$/);
+    if (method === 'POST' && mAgBtwStop) {
+      const sid = decodeURIComponent(mAgBtwStop[1]);
+      const abortFn = state.sideQuestionStreams.get(sid);
+      if (typeof abortFn === 'function') {
+        state.sideQuestionStreams.delete(sid);
+        try { abortFn(); } catch {}
+      }
+      return jsonResponse({
+        ok: true,
+        stopped: true,
+        session_id: sid,
+        item_id: String(body?.item_id || body?.id || ''),
+      });
+    }
+
     const mAgBtw = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-question\/stream$/);
     if (method === 'POST' && mAgBtw) {
-      const q = String(body?.question || '');
-      const answer = L(
-        `关于「${q}」：当前为纯前端静态演示站，展示与 Studio 一致的 \`/btw\` 旁路答疑流式交互；本地运行后将连接真实大模型上下文解答。`,
-        `Regarding "${q}": this is a pure-frontend static demo showcasing Studio's \`/btw\` side-question streaming flow. Run locally to query your real LLM with live session context.`
+      const sid = decodeURIComponent(mAgBtw[1]);
+      const sess = state.agentSessions.find((x) => x.id === sid) || null;
+      const q = String(body?.question || '').trim();
+      const reqModel = String(body?.llm_model || sess?.llm_model || 'gpt-5.4-mini').trim() || 'gpt-5.4-mini';
+      const itemId = `btw_${randHex(6)}`;
+      const tc1 = `btw_tc_${randHex(4)}`;
+      const tc2 = `btw_tc_${randHex(4)}`;
+      const think1 = L(
+        `正在旁路独立通道（无限步数）中分析问题「${q.slice(0, 36)}」，先通过 read_adapter 核对目标站点适配器实现。`,
+        `Analyzing "${q.slice(0, 36)}" in the unlimited-step side channel; calling read_adapter to inspect the site adapter first.`
       );
+      const think2 = L(
+        '再调用 check_infra 复核演示环境与内置邮箱/代理双池健康度，随后直接给出结论。',
+        'Calling check_infra next to verify demo runtime and built-in mail/proxy pool health before answering.'
+      );
+      const out1 = JSON.stringify({ file: 'sites/acmespeech.py', lines: 53, endpoint: 'POST /v1/projects/default/keys', ok: true }, null, 2);
+      const out2 = JSON.stringify({ mail_available: 5, proxy_available: 5, single_thread: true, status: 'ready' }, null, 2);
+      const answer = L(
+        `关于「${q}」：\n\n` +
+        `- **无限步数全工具旁路**：本次查询已以 \`max_steps=0\` 连续执行 \`read_adapter\` 与 \`check_infra\`，思考过程与工具输出已统一收进上方折叠工具包内。\n` +
+        `- **零主上下文污染**：本次问答独立保存在旁路侧边栏，不改写主会话消息序列；本地运行 \`python main.py --web\` 即可接入真实模型与实机工具。`,
+        `Regarding "${q}":\n\n` +
+        `- **Unlimited-step tool-parity channel**: Executed \`read_adapter\` and \`check_infra\` with \`max_steps=0\`, keeping thinking and tool logs neatly folded inside the tool pack above.\n` +
+        `- **Zero main-context pollution**: Saved in the side Q&A drawer without mutating the main thread. Run \`python main.py --web\` locally to connect live LLMs and tools.`
+      );
+      const combinedThinking = `${think1}\n\n${think2}`;
+      const toolsArr = [
+        { id: tc1, name: 'read_adapter', args: { adapter: 'acmespeech' }, ok: true, status: 'done', duration_ms: 92, thinking: think1, output: out1, ts: nowTime() },
+        { id: tc2, name: 'check_infra', args: { scope: 'pools' }, ok: true, status: 'done', duration_ms: 108, thinking: think2, output: out2, ts: nowTime() },
+      ];
+      const finalItem = {
+        id: itemId,
+        question: q,
+        answer,
+        thinking: combinedThinking,
+        tools: toolsArr,
+        model: reqModel,
+        latency_ms: 480,
+        ttft_ms: 120,
+        tok_s: 168.4,
+        input_tokens: 1640,
+        output_tokens: 220,
+        cache_read_tokens: 1320,
+        cache_hit_pct: 80,
+        ts: nowDateTime(),
+      };
       const encoder = new TextEncoder();
+      const timers = [];
+      let closed = false;
+      let finishAbort = null;
       const stream = new ReadableStream({
         start(controller) {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', delta: answer })}\n\n`));
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done', answer, model: 'deepseek-chat', latency_ms: 210 })}\n\n`));
-          controller.close();
+          const push = (obj) => {
+            if (closed) return;
+            try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`)); } catch {}
+          };
+          const cleanup = () => {
+            timers.forEach(clearTimeout);
+            timers.length = 0;
+            if (signal && finishAbort) {
+              try { signal.removeEventListener('abort', finishAbort); } catch {}
+            }
+            if (state.sideQuestionStreams.get(sid) === finishAbort) {
+              state.sideQuestionStreams.delete(sid);
+            }
+          };
+          const closeNow = () => {
+            if (closed) return;
+            closed = true;
+            cleanup();
+            try { controller.close(); } catch {}
+          };
+          finishAbort = () => {
+            if (closed) return;
+            push({ type: 'done', ok: false, aborted: true, item_id: itemId, id: itemId });
+            closeNow();
+          };
+          state.sideQuestionStreams.set(sid, finishAbort);
+          if (signal) {
+            if (signal.aborted) { finishAbort(); return; }
+            signal.addEventListener('abort', finishAbort, { once: true });
+          }
+
+          const sched = (ms, fn) => {
+            timers.push(setTimeout(() => { if (!closed) fn(); }, ms));
+          };
+
+          push({ type: 'start', item_id: itemId, id: itemId, max_steps: 0 });
+          sched(30, () => push({ type: 'thinking_delta', delta: think1 }));
+          sched(65, () => push({ type: 'tool_start', call_id: tc1, name: 'read_adapter', args: toolsArr[0].args, thinking: think1, ts: toolsArr[0].ts }));
+          sched(115, () => push({ type: 'tool_end', call_id: tc1, name: 'read_adapter', ok: true, duration_ms: 92, thinking: think1, output: out1 }));
+          sched(150, () => push({ type: 'thinking_delta', delta: think2 }));
+          sched(185, () => push({ type: 'tool_start', call_id: tc2, name: 'check_infra', args: toolsArr[1].args, thinking: think2, ts: toolsArr[1].ts }));
+          sched(235, () => push({ type: 'tool_end', call_id: tc2, name: 'check_infra', ok: true, duration_ms: 108, thinking: think2, output: out2 }));
+
+          const chunkSize = 36;
+          let off = 0;
+          let d = 270;
+          while (off < answer.length) {
+            const piece = answer.slice(off, off + chunkSize);
+            off += chunkSize;
+            sched(d, () => push({ type: 'delta', delta: piece }));
+            d += 28;
+          }
+          sched(d + 30, () => {
+            if (sess) {
+              sess.side_questions = Array.isArray(sess.side_questions) ? sess.side_questions : [];
+              sess.side_questions.push(finalItem);
+            }
+            push({ type: 'done', ok: true, item_id: itemId, id: itemId, item: finalItem, answer, model: reqModel, latency_ms: 480 });
+            closeNow();
+          });
+        },
+        cancel() {
+          closed = true;
+          timers.forEach(clearTimeout);
+          timers.length = 0;
+          if (state.sideQuestionStreams.get(sid) === finishAbort) {
+            state.sideQuestionStreams.delete(sid);
+          }
         },
       });
       return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
@@ -3991,12 +4321,21 @@
 
     const mAgBtwSync = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-question$/);
     if (method === 'POST' && mAgBtwSync) {
-      const q = String(body?.question || '');
+      const sid = decodeURIComponent(mAgBtwSync[1]);
+      const sess = state.agentSessions.find((x) => x.id === sid) || null;
+      const q = String(body?.question || '').trim();
+      const reqModel = String(body?.llm_model || sess?.llm_model || 'gpt-5.4-mini').trim() || 'gpt-5.4-mini';
+      const itemId = `btw_${randHex(6)}`;
       const answer = L(
         `关于「${q}」：当前为纯前端静态演示站，展示与 Studio 一致的 \`/btw\` 旁路答疑交互；本地运行后将连接真实大模型上下文解答。`,
         `Regarding "${q}": this is a pure-frontend static demo showcasing Studio's \`/btw\` side-question flow. Run locally to query your real LLM with live session context.`
       );
-      return jsonResponse({ ok: true, question: q, answer, model: 'deepseek-chat', latency_ms: 195 });
+      const item = { id: itemId, question: q, answer, model: reqModel, latency_ms: 195, ts: nowDateTime() };
+      if (sess) {
+        sess.side_questions = Array.isArray(sess.side_questions) ? sess.side_questions : [];
+        sess.side_questions.push(item);
+      }
+      return jsonResponse({ ok: true, item_id: itemId, item, question: q, answer, model: reqModel, latency_ms: 195 });
     }
 
     return jsonResponse({ ok: false, error: `Demo route not found: ${method} ${path}` }, 404);
@@ -4009,6 +4348,10 @@
       throw new Error(`Fetch unavailable for ${input}`);
     }
     const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    const signal = (init && init.signal) || (input && input.signal) || null;
+    if (signal && signal.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
     let accept = '';
     try {
       const hdrs = (init && init.headers) || (input && input.headers);
@@ -4020,6 +4363,6 @@
       try { body = JSON.parse(init.body); } catch { body = {}; }
     }
     await new Promise((r) => setTimeout(r, 30));
-    return handleApi(method, parsed.path, parsed.searchParams, body, accept);
+    return handleApi(method, parsed.path, parsed.searchParams, body, accept, signal);
   };
 })();
