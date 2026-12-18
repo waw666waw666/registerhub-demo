@@ -114,6 +114,185 @@
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }
 
+  // ==================== Multimodal Session Image Helpers ====================
+  const IMAGE_EXT_MIME = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+  };
+  const IMAGE_MIME_EXT = {
+    'image/png': '.png',
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/webp': '.webp',
+    'image/gif': '.gif',
+  };
+  const TEXT_EXT_MIME = {
+    '.json': 'application/json',
+    '.har': 'application/json',
+    '.txt': 'text/plain',
+    '.log': 'text/plain',
+    '.md': 'text/markdown',
+    '.csv': 'text/csv',
+    '.py': 'text/x-python',
+    '.html': 'text/html',
+  };
+
+  function parseBase64Payload(rawInput) {
+    const raw = String(rawInput || '').trim();
+    if (!raw) return { dataMime: '', cleanB64: '' };
+    let dataMime = '';
+    let payload = raw;
+    const m = raw.match(/^data:([^;,]+)?(?:;[^,]*)?,(.*)$/is);
+    if (m) {
+      dataMime = String(m[1] || '').trim().toLowerCase();
+      if (dataMime === 'image/jpg') dataMime = 'image/jpeg';
+      payload = m[2] || '';
+    }
+    return { dataMime, cleanB64: payload.replace(/\s+/g, '') };
+  }
+
+  function decodeBase64ToBytes(cleanB64) {
+    const s = String(cleanB64 || '').trim().replace(/-/g, '+').replace(/_/g, '/');
+    if (!s) return new Uint8Array(0);
+    const padded = s.length % 4 === 0 ? s : s + '='.repeat(4 - (s.length % 4));
+    try {
+      if (typeof atob === 'function') {
+        const bin = atob(padded);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+      if (typeof Buffer !== 'undefined') {
+        return new Uint8Array(Buffer.from(padded, 'base64'));
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  function sniffDemoImageMime(bytes, filename, dataMime) {
+    if (bytes && bytes.length >= 4) {
+      if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
+      if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+      if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return 'image/gif';
+      if (
+        bytes.length >= 12 &&
+        bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
+      ) {
+        return 'image/webp';
+      }
+    }
+    if (dataMime && IMAGE_MIME_EXT[dataMime]) return dataMime === 'image/jpg' ? 'image/jpeg' : dataMime;
+    const extMatch = String(filename || '').toLowerCase().match(/(\.[a-z0-9]+)$/);
+    if (extMatch && IMAGE_EXT_MIME[extMatch[1]]) return IMAGE_EXT_MIME[extMatch[1]];
+    return '';
+  }
+
+  function buildDemoSessionFileUrl(sid, subpath) {
+    const cleanSid = String(sid || '').trim();
+    const cleanSub = String(subpath || '').replace(/\\/g, '/').replace(/^\/+/, '').trim();
+    if (!cleanSid || !cleanSub) return '';
+    const encodedSub = cleanSub
+      .split('/')
+      .filter(Boolean)
+      .map((seg) => encodeURIComponent(seg))
+      .join('/');
+    return `/api/agent/sessions/${encodeURIComponent(cleanSid)}/files/${encodedSub}`;
+  }
+
+  function makeDemoFallbackSvgBytes(label, subpath) {
+    const safeLabel = String(label || 'Demo Image').replace(/[<>&"']/g, '');
+    const safePath = String(subpath || 'uploads/demo.png').replace(/[<>&"']/g, '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" width="640" height="380">
+      <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#09090b"/><stop offset="100%" stop-color="#18181b"/></linearGradient></defs>
+      <rect width="640" height="380" fill="url(#bg)"/>
+      <rect x="28" y="28" width="584" height="324" rx="14" fill="#111114" stroke="#27272a"/>
+      <text x="56" y="84" fill="#fafafa" font-family="sans-serif" font-size="18" font-weight="600">${safeLabel}</text>
+      <text x="56" y="114" fill="#a1a1aa" font-family="ui-monospace,Consolas,monospace" font-size="12">${safePath}</text>
+      <rect x="56" y="144" width="528" height="140" rx="10" fill="#18181b" stroke="#3f3f46" stroke-dasharray="6 4"/>
+      <text x="320" y="210" text-anchor="middle" fill="#a1a1aa" font-family="sans-serif" font-size="14">RegisterHub Demo Multimodal Preview</text>
+      <text x="320" y="236" text-anchor="middle" fill="#71717a" font-family="ui-monospace,Consolas,monospace" font-size="11">Pure-Frontend Offline Mock · v1.5.9</text>
+    </svg>`;
+    return new TextEncoder().encode(svg);
+  }
+
+  function normalizeDemoSessionImages(sid, rawImages, sess = null) {
+    if (!Array.isArray(rawImages) || rawImages.length === 0) return [];
+    const uploads = Array.isArray(sess?.uploads) ? sess.uploads : [];
+    const out = [];
+    const seen = new Set();
+    const apiPrefix = `/api/agent/sessions/${sid}/files/`;
+    const encApiPrefix = `/api/agent/sessions/${encodeURIComponent(sid)}/files/`;
+    const extractSub = (val) => {
+      let s = String(val || '').trim().replace(/\\/g, '/');
+      if (!s) return '';
+      if (s.startsWith(apiPrefix)) s = s.slice(apiPrefix.length);
+      else if (s.startsWith(encApiPrefix)) s = s.slice(encApiPrefix.length);
+      else if (s.startsWith(`results/agent_sessions/${sid}/`)) s = s.slice(`results/agent_sessions/${sid}/`.length);
+      else if (s.startsWith(`results/agent_uploads/${sid}/`)) s = `uploads/${s.slice(`results/agent_uploads/${sid}/`.length)}`;
+      else if (s.startsWith('/api/agent/sessions/')) return '';
+      s = s.replace(/^\/+/, '');
+      if (!s || s.includes('\0')) return '';
+      if (!s.includes('/')) s = `uploads/${s}`;
+      const decoded = s
+        .split('/')
+        .filter(Boolean)
+        .map((seg) => {
+          try { return decodeURIComponent(seg); } catch { return seg; }
+        })
+        .join('/');
+      if (!decoded || decoded.split('/').includes('..')) return '';
+      return decoded;
+    };
+    for (let i = 0; i < rawImages.length && out.length < 8; i += 1) {
+      const it = rawImages[i];
+      if (!it) continue;
+      let rawSub = '';
+      let rawUrl = '';
+      let rawName = '';
+      let rawMime = '';
+      let rawSize = null;
+      let rawDetail = '';
+      if (typeof it === 'string') {
+        rawSub = it.trim();
+      } else if (typeof it === 'object') {
+        rawSub = String(it.subpath || it.path || '').trim();
+        rawUrl = String(it.url || '').trim();
+        rawName = String(it.name || '').trim();
+        rawMime = String(it.mime || '').trim();
+        if (typeof it.size_bytes === 'number' && Number.isFinite(it.size_bytes)) rawSize = it.size_bytes;
+        rawDetail = String(it.detail || '').trim().toLowerCase();
+      } else {
+        continue;
+      }
+      const subpath = extractSub(rawSub) || extractSub(rawUrl) || (rawName ? extractSub(`uploads/${rawName}`) : '');
+      if (!subpath || seen.has(subpath)) continue;
+      seen.add(subpath);
+      const name = rawName || subpath.split('/').pop() || `image-${i + 1}.png`;
+      const cached = state.sessionFiles.get(`${sid}/${subpath}`);
+      const upHit = uploads.find((u) => u && (u.subpath === subpath || u.name === name));
+      const extMatch = name.toLowerCase().match(/(\.[a-z0-9]+)$/);
+      const mime = rawMime || cached?.mime || upHit?.mime || (extMatch && IMAGE_EXT_MIME[extMatch[1]]) || 'image/png';
+      const sizeBytes = rawSize != null ? rawSize : (cached?.bytesLen ?? upHit?.size_bytes ?? null);
+      const url = buildDemoSessionFileUrl(sid, subpath);
+      const detail = ['auto', 'low', 'high'].includes(rawDetail) ? rawDetail : undefined;
+      out.push({
+        name,
+        subpath,
+        url,
+        mime,
+        ...(typeof sizeBytes === 'number' && Number.isFinite(sizeBytes) ? { size_bytes: sizeBytes } : {}),
+        ...(detail ? { detail } : {}),
+      });
+    }
+    return out;
+  }
+
   // ==================== Pure-JS RFC 6238 TOTP ====================
   function sha1Bytes(msgBytes) {
     const ml = msgBytes.length;
@@ -446,7 +625,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.5.8',
+      version: '1.5.9',
       features: {
         fleet: true,
         materials: false,
@@ -774,7 +953,7 @@
       enabled_tools: [
         'update_plan', 'probe_url', 'list_adapters', 'read_adapter', 'write_adapter', 'patch_adapter',
         'run_adapter_once', 'read_failures', 'read_core_file', 'run_scratch_python', 'read_session_file',
-        'analyze_har', 'check_infra', 'manage_builtin_mail', 'manage_builtin_proxies', 'verify_accounts',
+        'view_image', 'analyze_har', 'check_infra', 'manage_builtin_mail', 'manage_builtin_proxies', 'verify_accounts',
         'detect_captcha_widget', 'grab_captcha_ticket',
         'write_core_file', 'patch_core_file', 'append_ledger', 'read_session_transcript', 'run_dev_command',
       ],
@@ -785,6 +964,7 @@
     agentTimers: [],
     agentSubscribers: new Map(),
     sideQuestionStreams: new Map(),
+    sessionFiles: new Map(),
     fleetConfigs: {},
   };
 
@@ -905,6 +1085,7 @@
       { name: 'read_core_file', label: L('只读查看框架源码', 'Read Core Source'), description: L('只读白名单查看 core/*.py、sites/_template.py、main.py 确认方法签名', 'Read-only inspection of core/*.py, sites/_template.py and main.py'), risk: 'read', category: 'workspace' },
       { name: 'run_scratch_python', label: L('运行临时 Python 诊断', 'Run Scratch Python'), description: L('在隔离 scratch/ 目录运行短时 Python 诊断脚本（探测接口/校验正则）', 'Run short-lived Python diagnostic scripts inside isolated scratch/'), risk: 'exec', category: 'debug' },
       { name: 'read_session_file', label: L('读取会话上传附件', 'Read Session Upload'), description: L('安全读取当前会话上传的 .har/.json/.log/.txt 附件', 'Safely read uploaded .har/.json/.log/.txt attachments in the session'), risk: 'read', category: 'session' },
+      { name: 'view_image', label: L('多模态查看图片与截图', 'View Image & Screenshots'), description: L('只读查看当前会话上传图片、抓包截图及失败黑匣子截图供模型视觉观察', 'Read-only multimodal viewer for session uploads, captures and failure screenshots'), risk: 'read', category: 'session' },
       { name: 'analyze_har', label: L('解析 HAR 抓包链路', 'Analyze HAR Capture'), description: L('解析 HAR 抓包提炼注册/验证码/鉴权接口并生成 BaseSiteAdapter 骨架', 'Extract signup/auth API steps & signals from HAR into an adapter skeleton'), risk: 'read', category: 'recon' },
       { name: 'check_infra', label: L('诊断本地代理/环境', 'Check Infrastructure'), description: L('运行 doctor 环境体检、盘点双池余量与出口 IP 纯净度评分', 'Run doctor diagnostics, check mail/proxy pools & score exit IP purity'), risk: 'read', category: 'infra' },
       { name: 'manage_builtin_mail', label: L('管理内置邮箱池', 'Manage Built-in Mail'), description: L('管理本地加密邮箱池：批量导入、在线验活、收件箱读码与租借释放', 'Manage local encrypted mail pool: import, verify, inbox OTP & lease'), risk: 'write', category: 'infra' },
@@ -930,6 +1111,7 @@
     const out = { ...rest };
     if (_i18n_content) out.content = L(_i18n_content[0], _i18n_content[1]);
     if (_i18n_thinking) out.thinking = L(_i18n_thinking[0], _i18n_thinking[1]);
+    if (Array.isArray(rest.images)) out.images = rest.images.map((im) => ({ ...im }));
     return out;
   }
   function viewSideTool(t) {
@@ -944,6 +1126,7 @@
     if (_i18n_question) out.question = L(_i18n_question[0], _i18n_question[1]);
     if (_i18n_answer) out.answer = L(_i18n_answer[0], _i18n_answer[1]);
     if (_i18n_thinking) out.thinking = L(_i18n_thinking[0], _i18n_thinking[1]);
+    if (Array.isArray(rest.images)) out.images = rest.images.map((im) => ({ ...im }));
     if (Array.isArray(rest.tools)) out.tools = rest.tools.map(viewSideTool);
     return out;
   }
@@ -956,7 +1139,12 @@
       archived: Boolean(rest.archived),
       tags: Array.isArray(rest.tags) ? [...rest.tags] : [],
       uploads: Array.isArray(rest.uploads) ? rest.uploads.map((u) => ({ ...u })) : [],
-      queued_messages: Array.isArray(rest.queued_messages) ? rest.queued_messages.map((q) => ({ ...q })) : [],
+      queued_messages: Array.isArray(rest.queued_messages)
+        ? rest.queued_messages.map((q) => ({
+            ...q,
+            ...(Array.isArray(q.images) ? { images: q.images.map((im) => ({ ...im })) } : {}),
+          }))
+        : [],
       queued_count: Array.isArray(rest.queued_messages) ? rest.queued_messages.length : 0,
       title: _i18n_title ? L(_i18n_title[0], _i18n_title[1]) : rest.title,
       plan_steps: Array.isArray(rest.plan_steps) ? rest.plan_steps.map(viewAgentPlanStep) : [],
@@ -2188,7 +2376,12 @@
     return payload;
   }
 
-  function startSimulatedAgentTurn(sess, content, targetUrl) {
+  function startSimulatedAgentTurn(sess, content, targetUrl, images = []) {
+    const msgImages = Array.isArray(images) ? images.map((im) => ({ ...im })) : [];
+    const hasImages = msgImages.length > 0;
+    const firstImg = msgImages[0] || null;
+    const imgNamesZh = msgImages.map((im) => im.name).join('、');
+    const imgNamesEn = msgImages.map((im) => im.name).join(', ');
     if (targetUrl) sess.target_url = targetUrl;
     const urlDisplay = sess.target_url || 'https://example.com/signup';
     let slug = 'demo_site';
@@ -2197,53 +2390,71 @@
       if (targetUrl) {
         sess._i18n_title = [`${slug} 自主注册分析`, `${slug} Autonomous Signup Analysis`];
         sess.title = L(sess._i18n_title[0], sess._i18n_title[1]);
-      } else {
+      } else if (content) {
         delete sess._i18n_title;
         sess.title = content.slice(0, 26);
+      } else if (hasImages) {
+        const imgTag = String(firstImg?.name || 'image').slice(0, 20);
+        sess._i18n_title = [`多模态识图 · ${imgTag}`, `Vision Analysis · ${imgTag}`];
+        sess.title = L(sess._i18n_title[0], sess._i18n_title[1]);
       }
     }
 
     sess.status = 'running';
     state.activeAgentSid = sess.id;
 
-    const userMsg = { id: `m_u_${Date.now()}`, role: 'user', content, ts: nowDateTime() };
+    const userMsg = {
+      id: `m_u_${Date.now()}`,
+      role: 'user',
+      content,
+      ...(hasImages ? { images: msgImages } : {}),
+      ts: nowDateTime(),
+    };
     sess.messages.push(userMsg);
     pushAgentEvent(sess, { type: 'status', status: 'running' });
-    pushAgentEvent(sess, { type: 'user_msg', message: userMsg, content });
+    pushAgentEvent(sess, {
+      type: 'user_msg',
+      message: userMsg,
+      content,
+      ...(hasImages ? { images: msgImages } : {}),
+    });
 
-    const planSteps = [
-      ['探测目标注册页 DOM 表单与防护信号', 'Probe target signup DOM forms & anti-bot signals'],
-      [`生成并校验 sites/${slug}.py 适配器骨架`, `Generate & validate sites/${slug}.py adapter skeleton`],
-      ['单线程安全试跑 1 号验收产物', 'Run 1 safe single-thread test to verify output'],
-      ['输出流式结构化验收结论', 'Stream structured verification summary'],
-    ];
+    const planSteps = hasImages
+      ? [
+          [`调用 view_image 读取截图 ${firstImg.name} 识别页面特征`, `Inspect ${firstImg.name} via view_image for UI & signals`],
+          ['探测目标注册页 DOM 表单与防护信号', 'Probe target signup DOM forms & anti-bot signals'],
+          [`生成并校验 sites/${slug}.py 适配器骨架`, `Generate & validate sites/${slug}.py adapter skeleton`],
+          ['输出结合截图的结构化验收结论', 'Stream structured multimodal verification summary'],
+        ]
+      : [
+          ['探测目标注册页 DOM 表单与防护信号', 'Probe target signup DOM forms & anti-bot signals'],
+          [`生成并校验 sites/${slug}.py 适配器骨架`, `Generate & validate sites/${slug}.py adapter skeleton`],
+          ['单线程安全试跑 1 号验收产物', 'Run 1 safe single-thread test to verify output'],
+          ['输出流式结构化验收结论', 'Stream structured verification summary'],
+        ];
     const makePlan = (doneCnt, runIdx) => planSteps.map(([zh, en], i) => ({
       id: `p_${i}`, title: L(zh, en), _i18n_title: [zh, en], status: i < doneCnt ? 'done' : i === runIdx ? 'running' : 'pending',
     }));
 
+    const cidImg = `tc_v_${randHex(4)}`;
     const cid1 = `tc_p_${randHex(4)}`;
     const cid2 = `tc_r_${randHex(4)}`;
     const schedule = (ms, fn) => {
       state.agentTimers.push(setTimeout(() => { if (sess.status === 'running') fn(); }, ms));
     };
+    state.agentTimers.forEach(clearTimeout);
     state.agentTimers = [];
 
-    const think1Zh = `正在分析目标指令「${content.slice(0, 40)}」，先调用 probe_url 探测 ${urlDisplay} 的表单选择器与防护特征。`;
-    const think1En = `Analyzing instruction "${content.slice(0, 40)}"; calling probe_url to inspect form selectors and anti-bot signals on ${urlDisplay}.`;
+    const promptSnippetZh = content ? `「${content.slice(0, 40)}」` : `上传的 ${msgImages.length} 张截图（${imgNamesZh}）`;
+    const promptSnippetEn = content ? `"${content.slice(0, 40)}"` : `${msgImages.length} uploaded image(s) (${imgNamesEn})`;
+    const thinkImgZh = `已收到 ${msgImages.length} 张图片附件（${imgNamesZh}），先调用只读看图工具 view_image 核对截图中的表单字段、弹窗提示与防护特征。`;
+    const thinkImgEn = `Received ${msgImages.length} image attachment(s) (${imgNamesEn}); calling read-only view_image first to inspect form fields, alerts, and anti-bot cues.`;
+    const think1Zh = `正在分析目标指令${promptSnippetZh}，${hasImages ? '结合截图观察结果' : ''}调用 probe_url 探测 ${urlDisplay} 的表单选择器与防护特征。`;
+    const think1En = `Analyzing ${promptSnippetEn}; ${hasImages ? 'combining screenshot findings, ' : ''}calling probe_url to inspect form selectors and anti-bot signals on ${urlDisplay}.`;
     const think2Zh = `已确认 ${urlDisplay} 表单结构与快通道策略，直接单线程调用 run_adapter_once 验证成号与示例 Key 产出。`;
     const think2En = `Confirmed form structure and fast-lane strategy for ${urlDisplay}; running run_adapter_once in single-thread mode to verify signup and sample Key output.`;
 
-    // 1. Live thinking delta + Plan + Tool 1 (thinking folded inside tool pack)
-    schedule(140, () => {
-      sess.plan_steps = makePlan(0, 0);
-      const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
-      pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
-      pushAgentEvent(sess, {
-        type: 'thinking_delta',
-        delta: L(think1Zh, think1En),
-      });
-    });
-    schedule(520, () => {
+    const startProbeStep = () => {
       const tm = {
         id: `m_t_${cid1}`, role: 'tool', tool_call_id: cid1, tool_name: 'probe_url',
         tool_args: { url: urlDisplay }, thinking: L(think1Zh, think1En), _i18n_thinking: [think1Zh, think1En],
@@ -2251,8 +2462,71 @@
       };
       sess.messages.push(tm);
       pushAgentEvent(sess, { type: 'tool_start', call_id: cid1, tool_call_id: cid1, tool_name: 'probe_url', name: 'probe_url', args: tm.tool_args, thinking: L(think1Zh, think1En) });
-    });
-    schedule(1180, () => {
+    };
+
+    // 1. Live thinking delta + Plan + Optional view_image + Tool 1 (thinking folded inside tool pack)
+    if (hasImages) {
+      schedule(140, () => {
+        sess.plan_steps = makePlan(0, 0);
+        const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
+        pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
+        pushAgentEvent(sess, { type: 'thinking_delta', delta: L(thinkImgZh, thinkImgEn) });
+      });
+      schedule(420, () => {
+        const tmImg = {
+          id: `m_t_${cidImg}`, role: 'tool', tool_call_id: cidImg, tool_name: 'view_image',
+          tool_args: { path: firstImg.subpath || `uploads/${firstImg.name}`, detail: firstImg.detail || 'auto' },
+          thinking: L(thinkImgZh, thinkImgEn), _i18n_thinking: [thinkImgZh, thinkImgEn],
+          status: 'running', ts: nowDateTime(),
+        };
+        sess.messages.push(tmImg);
+        pushAgentEvent(sess, { type: 'tool_start', call_id: cidImg, tool_call_id: cidImg, tool_name: 'view_image', name: 'view_image', args: tmImg.tool_args, thinking: L(thinkImgZh, thinkImgEn) });
+      });
+      schedule(900, () => {
+        const viewResObj = {
+          ok: true,
+          path: firstImg.subpath || `uploads/${firstImg.name}`,
+          name: firstImg.name,
+          mime: firstImg.mime || 'image/png',
+          size_bytes: firstImg.size_bytes || 0,
+          screenshot_url: firstImg.url || buildDemoSessionFileUrl(sess.id, firstImg.subpath || `uploads/${firstImg.name}`),
+          url: firstImg.url || buildDemoSessionFileUrl(sess.id, firstImg.subpath || `uploads/${firstImg.name}`),
+          note: L('图片已安全加载并注入本轮视觉观察上下文（纯前端演示）。', 'Image loaded safely into current turn vision context (frontend demo).'),
+        };
+        const viewResStr = JSON.stringify(viewResObj, null, 2);
+        const tmImg = sess.messages.find((m) => m.tool_call_id === cidImg);
+        if (tmImg) {
+          tmImg.status = 'done';
+          tmImg.ok = true;
+          tmImg.duration_ms = 460;
+          tmImg.screenshot_url = viewResObj.screenshot_url;
+          tmImg.tool_result = viewResStr;
+        }
+        pushAgentEvent(sess, {
+          type: 'tool_end', call_id: cidImg, tool_call_id: cidImg, tool_name: 'view_image', name: 'view_image',
+          ok: true, status: 'done', duration_ms: 460, thinking: L(thinkImgZh, thinkImgEn),
+          screenshot_url: viewResObj.screenshot_url, result: viewResStr, output: viewResStr,
+        });
+        sess.plan_steps = makePlan(1, 1);
+        const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
+        pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
+        pushAgentEvent(sess, { type: 'thinking_delta', delta: L(think1Zh, think1En) });
+        startProbeStep();
+      });
+    } else {
+      schedule(140, () => {
+        sess.plan_steps = makePlan(0, 0);
+        const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
+        pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
+        pushAgentEvent(sess, { type: 'thinking_delta', delta: L(think1Zh, think1En) });
+      });
+      schedule(520, startProbeStep);
+    }
+
+    const tProbeEnd = hasImages ? 1520 : 1180;
+    const tRunEnd = hasImages ? 2220 : 1920;
+
+    schedule(tProbeEnd, () => {
       const resObj = {
         url: urlDisplay,
         detected_count: 4,
@@ -2282,39 +2556,55 @@
     const simProf = generateProfile('US');
     const simKey = `sk_demo_${randHex(24)}`;
     const clsName = `${slug[0].toUpperCase() + slug.slice(1)}Adapter`;
-    const fullReplyZh =
-      `### 「${slug}」单线程自主闭环演示完成\n\n` +
-      `已完成针对 \`${urlDisplay}\` 的表单嗅探与模拟试跑验收：\n\n` +
-      `| 环节 | 状态 | 实测摘要 |\n` +
-      `| :--- | :--- | :--- |\n` +
-      `| 表单探测 | **命中 4 项** | \`input[type="email"]\` / \`input[type="password"]\` |\n` +
-      `| 模拟成号 | **成功** | \`${simProf.email}\` |\n` +
-      `| 模拟凭据 | **已入库** | \`${maskKey(simKey)}\`（可在「账号资产」查看） |\n\n` +
-      `\`\`\`python\n` +
-      `# 派生适配器核心骨架 sites/${slug}.py\n` +
-      `class ${clsName}(BaseSiteAdapter):\n` +
-      `    def target_url(self) -> str:\n` +
-      `        return "${urlDisplay}"\n` +
-      `\`\`\`\n\n` +
-      `> 当前页面为 **纯前端静态演示**，展示了与 AutoRegister Studio (\`:18888\`) 一致的 **实时流式 Markdown 渲染**；克隆 [RegisterHub GitHub 仓库](https://github.com/waw666waw666/RegisterHub) 本地运行 \`python main.py --web\` 即可连接真实模型与 Chrome。`;
-    const fullReplyEn =
-      `### "${slug}" Single-Thread Autonomous Demo Complete\n\n` +
-      `Completed form probing and simulated verification for \`${urlDisplay}\`:\n\n` +
-      `| Stage | Status | Summary |\n` +
-      `| :--- | :--- | :--- |\n` +
-      `| Form Probe | **4 Signals Hit** | \`input[type="email"]\` / \`input[type="password"]\` |\n` +
-      `| Simulated Signup | **Passed** | \`${simProf.email}\` |\n` +
-      `| Sample Credential | **Saved** | \`${maskKey(simKey)}\` (visible in **Assets**) |\n\n` +
-      `\`\`\`python\n` +
-      `# Generated adapter skeleton: sites/${slug}.py\n` +
-      `class ${clsName}(BaseSiteAdapter):\n` +
-      `    def target_url(self) -> str:\n` +
-      `        return "${urlDisplay}"\n` +
-      `\`\`\`\n\n` +
-      `> This page is a **pure-frontend static demo** showcasing the same **live streaming Markdown rendering** as AutoRegister Studio (\`:18888\`). Clone [RegisterHub on GitHub](https://github.com/waw666waw666/RegisterHub) and run \`python main.py --web\` locally to connect real LLMs and Chrome.`;
+    const fullReplyZh = hasImages
+      ? `### 多模态识图与「${slug}」单线程验证完成\n\n` +
+        `已通过只读工具 \`view_image\` 读取上传截图（\`${imgNamesZh}\`）${content ? `并结合你的说明「${content.slice(0, 60)}」` : '（纯图诊断模式）'}完成页面特征核对：\n\n` +
+        `| 环节 | 状态 | 实测摘要 |\n` +
+        `| :--- | :--- | :--- |\n` +
+        `| 截图识图 | **已核对 ${msgImages.length} 张** | \`${imgNamesZh}\`（支持点击工具卡片缩略图放大） |\n` +
+        `| 表单探测 | **命中 4 项** | \`input[type="email"]\` / \`input[type="password"]\` |\n` +
+        `| 模拟成号 | **成功** | \`${simProf.email}\` · 示例凭据 \`${maskKey(simKey)}\` |\n\n` +
+        `> 当前页面为 **纯前端静态演示**，100% 离线演示粘贴/上传图片、\`view_image\` 只读看图与流式 Markdown 渲染；本地运行 \`python main.py --web\` 即可接入真实多模态视觉大模型。`
+      : `### 「${slug}」单线程自主闭环演示完成\n\n` +
+        `已完成针对 \`${urlDisplay}\` 的表单嗅探与模拟试跑验收：\n\n` +
+        `| 环节 | 状态 | 实测摘要 |\n` +
+        `| :--- | :--- | :--- |\n` +
+        `| 表单探测 | **命中 4 项** | \`input[type="email"]\` / \`input[type="password"]\` |\n` +
+        `| 模拟成号 | **成功** | \`${simProf.email}\` |\n` +
+        `| 模拟凭据 | **已入库** | \`${maskKey(simKey)}\`（可在「账号资产」查看） |\n\n` +
+        `\`\`\`python\n` +
+        `# 派生适配器核心骨架 sites/${slug}.py\n` +
+        `class ${clsName}(BaseSiteAdapter):\n` +
+        `    def target_url(self) -> str:\n` +
+        `        return "${urlDisplay}"\n` +
+        `\`\`\`\n\n` +
+        `> 当前页面为 **纯前端静态演示**，展示了与 AutoRegister Studio (\`:18888\`) 一致的 **实时流式 Markdown 渲染**；克隆 [RegisterHub GitHub 仓库](https://github.com/waw666waw666/RegisterHub) 本地运行 \`python main.py --web\` 即可连接真实模型与 Chrome。`;
+    const fullReplyEn = hasImages
+      ? `### Multimodal Vision & "${slug}" Single-Thread Demo Complete\n\n` +
+        `Inspected uploaded screenshot(s) (\`${imgNamesEn}\`) via read-only \`view_image\`${content ? ` along with your prompt "${content.slice(0, 60)}"` : ' (image-only mode)'}:\n\n` +
+        `| Stage | Status | Summary |\n` +
+        `| :--- | :--- | :--- |\n` +
+        `| Vision Inspect | **${msgImages.length} Image(s)** | \`${imgNamesEn}\` (click thumbnail in tool card to zoom) |\n` +
+        `| Form Probe | **4 Signals Hit** | \`input[type="email"]\` / \`input[type="password"]\` |\n` +
+        `| Simulated Signup | **Passed** | \`${simProf.email}\` · Sample Key \`${maskKey(simKey)}\` |\n\n` +
+        `> This is a **pure-frontend offline demo** showcasing image paste/upload, read-only \`view_image\` inspection, and live streaming Markdown. Run \`python main.py --web\` locally to connect real vision LLMs.`
+      : `### "${slug}" Single-Thread Autonomous Demo Complete\n\n` +
+        `Completed form probing and simulated verification for \`${urlDisplay}\`:\n\n` +
+        `| Stage | Status | Summary |\n` +
+        `| :--- | :--- | :--- |\n` +
+        `| Form Probe | **4 Signals Hit** | \`input[type="email"]\` / \`input[type="password"]\` |\n` +
+        `| Simulated Signup | **Passed** | \`${simProf.email}\` |\n` +
+        `| Sample Credential | **Saved** | \`${maskKey(simKey)}\` (visible in **Assets**) |\n\n` +
+        `\`\`\`python\n` +
+        `# Generated adapter skeleton: sites/${slug}.py\n` +
+        `class ${clsName}(BaseSiteAdapter):\n` +
+        `    def target_url(self) -> str:\n` +
+        `        return "${urlDisplay}"\n` +
+        `\`\`\`\n\n` +
+        `> This page is a **pure-frontend static demo** showcasing the same **live streaming Markdown rendering** as AutoRegister Studio (\`:18888\`). Clone [RegisterHub on GitHub](https://github.com/waw666waw666/RegisterHub) and run \`python main.py --web\` locally to connect real LLMs and Chrome.`;
     const fullReply = L(fullReplyZh, fullReplyEn);
 
-    schedule(1920, () => {
+    schedule(tRunEnd, () => {
       const resStr = JSON.stringify({ ok: true, mode: 'frontend_demo', email: simProf.email, api_key: maskKey(simKey) }, null, 2);
       const tm2 = sess.messages.find((m) => m.tool_call_id === cid2);
       if (tm2) { tm2.status = 'done'; tm2.ok = true; tm2.duration_ms = 730; tm2.tool_result = resStr; }
@@ -2347,8 +2637,8 @@
 
       schedule(delay + 120, () => {
         sess.plan_steps = makePlan(4, -1);
-        sess.steps_count = (sess.steps_count || 0) + 2;
-        sess.input_tokens = (sess.input_tokens || 0) + 1840;
+        sess.steps_count = (sess.steps_count || 0) + (hasImages ? 3 : 2);
+        sess.input_tokens = (sess.input_tokens || 0) + (hasImages ? 2280 : 1840);
         sess.output_tokens = (sess.output_tokens || 0) + 460;
         sess.cache_read_tokens = (sess.cache_read_tokens || 0) + 1480;
         sess.last_tok_s = 164.8;
@@ -2360,7 +2650,7 @@
         const asstMsg = {
           id: `m_a_${Date.now()}`, role: 'assistant', model: sess.llm_model || 'gpt-5.4-mini', content: fullReply,
           _i18n_content: [fullReplyZh, fullReplyEn],
-          metrics: { model: sess.llm_model || 'gpt-5.4-mini', input_tokens: 1840, output_tokens: 460, cache_read_tokens: 1480, cache_hit_pct: 80, tok_s: 164.8, ttft_ms: 380, latency_ms: 2800 },
+          metrics: { model: sess.llm_model || 'gpt-5.4-mini', input_tokens: hasImages ? 2280 : 1840, output_tokens: 460, cache_read_tokens: 1480, cache_hit_pct: 80, tok_s: 164.8, ttft_ms: 380, latency_ms: 2800 },
           ts: nowDateTime(),
         };
         sess.messages.push(asstMsg);
@@ -2368,20 +2658,20 @@
           profileId: sess.llm_profile_id || state.activeLlmId,
           model: sess.llm_model || 'deepseek-v4.1-flash-1017',
           sessionId: sess.id,
-          inputTokens: 1840,
+          inputTokens: hasImages ? 2280 : 1840,
           outputTokens: 460,
           cacheReadTokens: 1480,
           ttftMs: 380,
           tokS: 164.8,
           latencyMs: 2800,
-          promptPreview: content,
+          promptPreview: content || L(`[附图 ${msgImages.length} 张: ${imgNamesZh}]`, `[${msgImages.length} image(s): ${imgNamesEn}]`),
         });
         sess.status = 'done';
         state.activeAgentSid = '';
         const viewSteps = sess.plan_steps.map(viewAgentPlanStep);
         const viewMsg = viewAgentMessage(asstMsg);
         pushAgentEvent(sess, { type: 'plan', plan_steps: viewSteps, steps: viewSteps });
-        pushAgentEvent(sess, { type: 'assistant_msg', message: viewMsg, content: viewMsg.content, model: 'deepseek-chat', metrics: asstMsg.metrics });
+        pushAgentEvent(sess, { type: 'assistant_msg', message: viewMsg, content: viewMsg.content, model: sess.llm_model || 'deepseek-chat', metrics: asstMsg.metrics });
         pushAgentEvent(sess, { type: 'usage', usage: sess.usage, ...sess.usage });
         pushAgentEvent(sess, { type: 'status', status: 'done' });
       });
@@ -3864,6 +4154,10 @@
       }
       if (method === 'DELETE') {
         state.agentSessions.splice(idx, 1);
+        const filePrefix = `${sid}/`;
+        for (const k of Array.from(state.sessionFiles.keys())) {
+          if (k.startsWith(filePrefix)) state.sessionFiles.delete(k);
+        }
         return jsonResponse({ ok: true });
       }
     }
@@ -3880,6 +4174,34 @@
         newMsgs = newMsgs.slice(0, mIdx + 1);
       }
       const newSid = `ag_fork_${randHex(5)}`;
+      const oldPrefix = `${sid}/`;
+      for (const [k, v] of Array.from(state.sessionFiles.entries())) {
+        if (k.startsWith(oldPrefix)) {
+          state.sessionFiles.set(`${newSid}/${k.slice(oldPrefix.length)}`, { ...v });
+        }
+      }
+      const rewriteUrl = (u) => {
+        if (typeof u !== 'string' || !u) return u;
+        return u
+          .replace(`/api/agent/sessions/${sid}/files/`, `/api/agent/sessions/${newSid}/files/`)
+          .replace(`/api/agent/sessions/${encodeURIComponent(sid)}/files/`, `/api/agent/sessions/${encodeURIComponent(newSid)}/files/`);
+      };
+      const forkedUploads = Array.isArray(orig.uploads)
+        ? orig.uploads.map((u) => {
+            const copy = JSON.parse(JSON.stringify(u));
+            if (copy.url) copy.url = rewriteUrl(copy.url);
+            if (typeof copy.path === 'string') copy.path = copy.path.replace(`/${sid}/`, `/${newSid}/`);
+            return copy;
+          })
+        : [];
+      newMsgs.forEach((m) => {
+        if (Array.isArray(m.images)) {
+          m.images = m.images.map((im) => ({ ...im, ...(im.url ? { url: rewriteUrl(im.url) } : {}) }));
+        }
+        if (typeof m.screenshot_url === 'string' && m.screenshot_url) {
+          m.screenshot_url = rewriteUrl(m.screenshot_url);
+        }
+      });
       const baseTitle = (orig._i18n_title ? L(orig._i18n_title[0], orig._i18n_title[1]) : orig.title) || 'Demo';
       const customTitle = String(body?.title || '').trim();
       const forked = {
@@ -3891,7 +4213,7 @@
         status: 'idle',
         error: '',
         messages: newMsgs,
-        uploads: Array.isArray(orig.uploads) ? JSON.parse(JSON.stringify(orig.uploads)) : [],
+        uploads: forkedUploads,
         queued_messages: [],
         checkpoints: [],
         side_questions: [],
@@ -3959,12 +4281,16 @@
       if (!sess) return jsonResponse({ error: 'Not found' }, 404);
       const content = String(body?.content || body?.message || '').trim();
       const targetUrl = String(body?.target_url || '').trim();
-      if (!content) return jsonResponse({ error: L('请输入指令', 'Please enter an instruction') }, 400);
+      const normImages = normalizeDemoSessionImages(sid, body?.images, sess);
+      if (!content && normImages.length === 0) {
+        return jsonResponse({ error: L('请输入指令或附带图片', 'Please enter an instruction or attach an image') }, 400);
+      }
       if (sess.status === 'running' && String(body?.mode || '').toLowerCase() === 'queue') {
         sess.queued_messages = Array.isArray(sess.queued_messages) ? sess.queued_messages : [];
         const qItem = {
           id: `q_${randHex(5)}`,
           content,
+          ...(normImages.length > 0 ? { images: normImages } : {}),
           target_url: targetUrl,
           llm_profile_id: String(body?.llm_profile_id || ''),
           llm_model: String(body?.llm_model || ''),
@@ -3973,9 +4299,9 @@
         };
         sess.queued_messages.push(qItem);
         pushAgentEvent(sess, { type: 'queue_updated', queued_messages: sess.queued_messages.slice() });
-        return jsonResponse({ ok: true, queued: true, item: qItem, queued_messages: sess.queued_messages.slice(), session: viewAgentSession(sess) });
+        return jsonResponse({ ok: true, queued: true, item: qItem, queue_item: qItem, queued_messages: sess.queued_messages.slice(), session: viewAgentSession(sess) });
       }
-      startSimulatedAgentTurn(sess, content, targetUrl);
+      startSimulatedAgentTurn(sess, content, targetUrl, normImages);
       return jsonResponse({ ok: true, session: agentSummary(sess) });
     }
     const mAgCps = path.match(/^\/api\/agent\/sessions\/([^/]+)\/checkpoints$/);
@@ -4028,20 +4354,102 @@
       const sid = decodeURIComponent(mAgUpload[1]);
       const sess = state.agentSessions.find((x) => x.id === sid);
       if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
-      const rawName = String(body?.filename || body?.name || 'upload.txt').replace(/^.*[\\/]/, '');
-      const safeName = rawName.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+|[._]+$/g, '') || 'upload.txt';
-      const b64 = String(body?.content_b64 || body?.content_base64 || '');
-      const approxBytes = b64 ? Math.max(0, Math.floor((b64.replace(/=+$/, '').length * 3) / 4)) : 0;
+      const rawB64 = String(body?.content_b64 || body?.content_base64 || '');
+      const { dataMime, cleanB64 } = parseBase64Payload(rawB64);
+      const decodedBytes = cleanB64 ? decodeBase64ToBytes(cleanB64) : new Uint8Array(0);
+      const bytesLen = decodedBytes
+        ? decodedBytes.length
+        : (cleanB64 ? Math.max(0, Math.floor((cleanB64.replace(/=+$/, '').length * 3) / 4)) : 0);
+
+      const rawName = String(body?.filename || body?.name || '').replace(/^.*[\\/]/, '');
+      const cleanedBase = rawName.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+|[._]+$/g, '');
+      const defaultName = dataMime && IMAGE_MIME_EXT[dataMime] ? `image${IMAGE_MIME_EXT[dataMime]}` : 'upload.txt';
+      const baseCandidate = cleanedBase || defaultName;
+      const dotIdx = baseCandidate.lastIndexOf('.');
+      const stem = dotIdx > 0 ? baseCandidate.slice(0, dotIdx) : baseCandidate;
+      let ext = dotIdx > 0 ? baseCandidate.slice(dotIdx).toLowerCase() : '';
+      const detectedImgMime = sniffDemoImageMime(decodedBytes, baseCandidate, dataMime);
+      if (!ext && detectedImgMime && IMAGE_MIME_EXT[detectedImgMime]) {
+        ext = IMAGE_MIME_EXT[detectedImgMime];
+      }
+
+      sess.uploads = Array.isArray(sess.uploads) ? sess.uploads : [];
+      const existingNames = new Set(sess.uploads.map((u) => u && u.name));
+      let safeName = `${stem}${ext}`;
+      let dupIdx = 1;
+      while (existingNames.has(safeName) || state.sessionFiles.has(`${sid}/uploads/${safeName}`)) {
+        safeName = `${stem}-${dupIdx}${ext}`;
+        dupIdx += 1;
+      }
+
+      const subpath = `uploads/${safeName}`;
+      const isImage = Boolean(detectedImgMime);
+      const mime = isImage ? detectedImgMime : (dataMime || TEXT_EXT_MIME[ext] || 'application/octet-stream');
+      const fileUrl = buildDemoSessionFileUrl(sid, subpath);
+      if (isImage) {
+        state.sessionFiles.set(`${sid}/${subpath}`, {
+          mime,
+          b64: cleanB64,
+          bytesLen,
+        });
+      }
       const fileMeta = {
         name: safeName,
-        path: `results/agent_uploads/${sid}/${safeName}`,
-        size_bytes: approxBytes,
+        path: `results/agent_sessions/${sid}/${subpath}`,
+        subpath,
+        is_image: isImage,
+        mime,
+        url: fileUrl,
+        size_bytes: bytesLen,
         uploaded_at: nowDateTime(),
       };
-      sess.uploads = Array.isArray(sess.uploads) ? sess.uploads.filter((u) => u.name !== safeName) : [];
       sess.uploads.push(fileMeta);
       pushAgentEvent(sess, { type: 'file_uploaded', file: fileMeta });
       return jsonResponse({ ok: true, file: fileMeta, uploads: sess.uploads.slice() });
+    }
+    const mAgFile = path.match(/^\/api\/agent\/sessions\/([^/]+)\/files\/(.+)$/);
+    if (method === 'GET' && mAgFile) {
+      const sid = decodeURIComponent(mAgFile[1]);
+      const cleanSub = mAgFile[2]
+        .split('/')
+        .map((seg) => {
+          try { return decodeURIComponent(seg); } catch { return seg; }
+        })
+        .join('/')
+        .replace(/\\/g, '/')
+        .replace(/^\/+/, '');
+      if (!cleanSub || cleanSub.includes('\0') || cleanSub.split('/').includes('..')) {
+        return jsonResponse({ ok: false, error: L('非法的文件路径', 'Invalid file path') }, 400);
+      }
+      const hit = state.sessionFiles.get(`${sid}/${cleanSub}`);
+      if (hit && hit.b64) {
+        const bytes = decodeBase64ToBytes(hit.b64);
+        if (bytes && bytes.length > 0) {
+          return new Response(bytes, {
+            status: 200,
+            headers: {
+              'Content-Type': hit.mime || 'image/png',
+              'Cache-Control': 'no-store',
+              'X-Content-Type-Options': 'nosniff',
+            },
+          });
+        }
+      }
+      const isDemoSampleReq =
+        /\.(png|jpe?g|webp|gif|svg)$/i.test(cleanSub) &&
+        (Boolean(hit) || /^captures\//i.test(cleanSub) || /(demo|sample|preview|screenshot|snapshot)/i.test(cleanSub));
+      if (isDemoSampleReq) {
+        const svgBytes = makeDemoFallbackSvgBytes(cleanSub.split('/').pop() || 'Demo Snapshot', cleanSub);
+        return new Response(svgBytes, {
+          status: 200,
+          headers: {
+            'Content-Type': 'image/svg+xml; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      }
+      return jsonResponse({ ok: false, error: L('会话文件不存在', 'Session file not found') }, 404);
     }
     const mAgCompact = path.match(/^\/api\/agent\/sessions\/([^/]+)\/compact$/);
     if (method === 'POST' && mAgCompact) {
@@ -4105,10 +4513,14 @@
       }
       if (method === 'POST') {
         const content = String(body?.content || body?.message || '').trim();
-        if (!content) return jsonResponse({ ok: false, error: L('排队指令不能为空', 'Queued message cannot be empty') }, 400);
+        const normImages = normalizeDemoSessionImages(sid, body?.images, sess);
+        if (!content && normImages.length === 0) {
+          return jsonResponse({ ok: false, error: L('排队指令或图片不能为空', 'Queued message or image cannot be empty') }, 400);
+        }
         const qItem = {
           id: `q_${randHex(5)}`,
           content,
+          ...(normImages.length > 0 ? { images: normImages } : {}),
           target_url: String(body?.target_url || '').trim(),
           llm_profile_id: String(body?.llm_profile_id || ''),
           llm_model: String(body?.llm_model || ''),
@@ -4117,7 +4529,7 @@
         };
         sess.queued_messages.push(qItem);
         pushAgentEvent(sess, { type: 'queue_updated', queued_messages: sess.queued_messages.slice() });
-        return jsonResponse({ ok: true, session_id: sid, item: qItem, queued_messages: sess.queued_messages.slice() });
+        return jsonResponse({ ok: true, session_id: sid, item: qItem, queue_item: qItem, queued_messages: sess.queued_messages.slice() });
       }
     }
     const mAgQueueSteer = path.match(/^\/api\/agent\/sessions\/([^/]+)\/queue\/([^/]+)\/steer$/);
@@ -4131,8 +4543,8 @@
       const item = idx >= 0 ? sess.queued_messages.splice(idx, 1)[0] : null;
       const snap = sess.queued_messages.slice();
       pushAgentEvent(sess, { type: 'queue_updated', queued_messages: snap });
-      if (item && item.content && sess.status !== 'running') {
-        startSimulatedAgentTurn(sess, item.content, item.target_url || '');
+      if (item && (item.content || (Array.isArray(item.images) && item.images.length > 0)) && sess.status !== 'running') {
+        startSimulatedAgentTurn(sess, item.content || '', item.target_url || '', item.images || []);
       }
       return jsonResponse({ ok: true, steered: true, queued_messages: snap, session: viewAgentSession(sess) });
     }
@@ -4197,44 +4609,101 @@
       const sid = decodeURIComponent(mAgBtw[1]);
       const sess = state.agentSessions.find((x) => x.id === sid) || null;
       const q = String(body?.question || '').trim();
+      const normImages = normalizeDemoSessionImages(sid, body?.images, sess);
+      const hasImages = normImages.length > 0;
+      if (!q && !hasImages) {
+        return jsonResponse({ ok: false, error: L('旁路提问内容或图片不能为空', 'Side question text or image cannot be empty') }, 400);
+      }
       const reqModel = String(body?.llm_model || sess?.llm_model || 'gpt-5.4-mini').trim() || 'gpt-5.4-mini';
       const itemId = `btw_${randHex(6)}`;
       const tc1 = `btw_tc_${randHex(4)}`;
       const tc2 = `btw_tc_${randHex(4)}`;
-      const think1 = L(
-        `正在旁路独立通道（无限步数）中分析问题「${q.slice(0, 36)}」，先通过 read_adapter 核对目标站点适配器实现。`,
-        `Analyzing "${q.slice(0, 36)}" in the unlimited-step side channel; calling read_adapter to inspect the site adapter first.`
-      );
-      const think2 = L(
-        '再调用 check_infra 复核演示环境与内置邮箱/代理双池健康度，随后直接给出结论。',
-        'Calling check_infra next to verify demo runtime and built-in mail/proxy pool health before answering.'
-      );
-      const out1 = JSON.stringify({ file: 'sites/acmespeech.py', lines: 53, endpoint: 'POST /v1/projects/default/keys', ok: true }, null, 2);
-      const out2 = JSON.stringify({ mail_available: 5, proxy_available: 5, single_thread: true, status: 'ready' }, null, 2);
-      const answer = L(
-        `关于「${q}」：\n\n` +
-        `- **无限步数全工具旁路**：本次查询已以 \`max_steps=0\` 连续执行 \`read_adapter\` 与 \`check_infra\`，思考过程与工具输出已统一收进上方折叠工具包内。\n` +
-        `- **零主上下文污染**：本次问答独立保存在旁路侧边栏，不改写主会话消息序列；本地运行 \`python main.py --web\` 即可接入真实模型与实机工具。`,
-        `Regarding "${q}":\n\n` +
-        `- **Unlimited-step tool-parity channel**: Executed \`read_adapter\` and \`check_infra\` with \`max_steps=0\`, keeping thinking and tool logs neatly folded inside the tool pack above.\n` +
-        `- **Zero main-context pollution**: Saved in the side Q&A drawer without mutating the main thread. Run \`python main.py --web\` locally to connect live LLMs and tools.`
-      );
-      const combinedThinking = `${think1}\n\n${think2}`;
+      const firstImg = normImages[0] || null;
+      const imgNamesZh = normImages.map((im) => im.name).join('、');
+      const imgNamesEn = normImages.map((im) => im.name).join(', ');
+      const think1Zh = hasImages
+        ? `收到 ${normImages.length} 张旁路截图（${imgNamesZh}）${q ? `与问题「${q.slice(0, 36)}」` : ''}，先调用只读看图工具 view_image 核对页面状态。`
+        : `正在旁路独立通道（无限步数）中分析问题「${q.slice(0, 36)}」，先通过 read_adapter 核对目标站点适配器实现。`;
+      const think1En = hasImages
+        ? `Received ${normImages.length} side-Q&A screenshot(s) (${imgNamesEn})${q ? ` with "${q.slice(0, 36)}"` : ''}; calling read-only view_image first to inspect the capture.`
+        : `Analyzing "${q.slice(0, 36)}" in the unlimited-step side channel; calling read_adapter to inspect the site adapter first.`;
+      const think2Zh = hasImages
+        ? '再调用 read_adapter 对照目标站点选择器与接口实现，整理结合截图的旁路解答。'
+        : '再调用 check_infra 复核演示环境与内置邮箱/代理双池健康度，随后直接给出结论。';
+      const think2En = hasImages
+        ? 'Calling read_adapter next to cross-check target selectors and endpoints against the screenshot before answering.'
+        : 'Calling check_infra next to verify demo runtime and built-in mail/proxy pool health before answering.';
+      const think1 = L(think1Zh, think1En);
+      const think2 = L(think2Zh, think2En);
+      const tool1Name = hasImages ? 'view_image' : 'read_adapter';
+      const tool1Args = hasImages
+        ? { path: firstImg.subpath || `uploads/${firstImg.name}`, detail: firstImg.detail || 'auto' }
+        : { adapter: 'acmespeech' };
+      const tool1ShotUrl = hasImages
+        ? (firstImg.url || buildDemoSessionFileUrl(sid, firstImg.subpath || `uploads/${firstImg.name}`))
+        : '';
+      const out1 = hasImages
+        ? JSON.stringify({
+            ok: true,
+            path: firstImg.subpath || `uploads/${firstImg.name}`,
+            name: firstImg.name,
+            mime: firstImg.mime || 'image/png',
+            size_bytes: firstImg.size_bytes || 0,
+            screenshot_url: tool1ShotUrl,
+            url: tool1ShotUrl,
+            note: L('旁路只读看图已加载完成（演示模拟）。', 'Read-only side-Q&A image loaded (demo simulation).'),
+          }, null, 2)
+        : JSON.stringify({ file: 'sites/acmespeech.py', lines: 53, endpoint: 'POST /v1/projects/default/keys', ok: true }, null, 2);
+      const tool2Name = hasImages ? 'read_adapter' : 'check_infra';
+      const tool2Args = hasImages ? { adapter: 'acmespeech' } : { scope: 'pools' };
+      const out2 = hasImages
+        ? JSON.stringify({ file: 'sites/acmespeech.py', lines: 53, endpoint: 'POST /v1/projects/default/keys', ok: true }, null, 2)
+        : JSON.stringify({ mail_available: 5, proxy_available: 5, single_thread: true, status: 'ready' }, null, 2);
+      const answerZh = hasImages
+        ? `${q ? `结合上传截图（\`${imgNamesZh}\`）回答「${q}」：` : `已结合上传截图（\`${imgNamesZh}\`）完成旁路识图分析：`}\n\n` +
+          `- **多模态只读看图**：已通过 \`view_image\` 核对 ${normImages.length} 张截图，并与 \`sites/acmespeech.py\` 表单/接口定义交叉确认。\n` +
+          `- **零主上下文污染**：本次识图问答独立保存在旁路侧边栏，不影响主会话消息流；本地运行 \`python main.py --web\` 可接入真实视觉大模型。`
+        : `关于「${q}」：\n\n` +
+          `- **无限步数全工具旁路**：本次查询已以 \`max_steps=0\` 连续执行 \`read_adapter\` 与 \`check_infra\`，思考过程与工具输出已统一收进上方折叠工具包内。\n` +
+          `- **零主上下文污染**：本次问答独立保存在旁路侧边栏，不改写主会话消息序列；本地运行 \`python main.py --web\` 即可接入真实模型与实机工具。`;
+      const answerEn = hasImages
+        ? `${q ? `Answering "${q}" with uploaded screenshot(s) (\`${imgNamesEn}\`):` : `Completed side-channel visual analysis for uploaded screenshot(s) (\`${imgNamesEn}\`):`}\n\n` +
+          `- **Read-only multimodal inspection**: Checked ${normImages.length} image(s) via \`view_image\` and cross-referenced form/API definitions in \`sites/acmespeech.py\`.\n` +
+          `- **Zero main-context pollution**: Saved independently in the side Q&A drawer without mutating the main thread. Run \`python main.py --web\` locally for live vision models.`
+        : `Regarding "${q}":\n\n` +
+          `- **Unlimited-step tool-parity channel**: Executed \`read_adapter\` and \`check_infra\` with \`max_steps=0\`, keeping thinking and tool logs neatly folded inside the tool pack above.\n` +
+          `- **Zero main-context pollution**: Saved in the side Q&A drawer without mutating the main thread. Run \`python main.py --web\` locally to connect live LLMs and tools.`;
+      const answer = L(answerZh, answerEn);
+      const combinedThinkingZh = `${think1Zh}\n\n${think2Zh}`;
+      const combinedThinkingEn = `${think1En}\n\n${think2En}`;
+      const combinedThinking = L(combinedThinkingZh, combinedThinkingEn);
       const toolsArr = [
-        { id: tc1, name: 'read_adapter', args: { adapter: 'acmespeech' }, ok: true, status: 'done', duration_ms: 92, thinking: think1, output: out1, ts: nowTime() },
-        { id: tc2, name: 'check_infra', args: { scope: 'pools' }, ok: true, status: 'done', duration_ms: 108, thinking: think2, output: out2, ts: nowTime() },
+        {
+          id: tc1, name: tool1Name, args: tool1Args, ok: true, status: 'done', duration_ms: 92,
+          thinking: think1, _i18n_thinking: [think1Zh, think1En], output: out1,
+          ...(tool1ShotUrl ? { screenshot_url: tool1ShotUrl } : {}),
+          ts: nowTime(),
+        },
+        {
+          id: tc2, name: tool2Name, args: tool2Args, ok: true, status: 'done', duration_ms: 108,
+          thinking: think2, _i18n_thinking: [think2Zh, think2En], output: out2,
+          ts: nowTime(),
+        },
       ];
       const finalItem = {
         id: itemId,
         question: q,
+        ...(hasImages ? { images: normImages } : {}),
         answer,
+        _i18n_answer: [answerZh, answerEn],
         thinking: combinedThinking,
+        _i18n_thinking: [combinedThinkingZh, combinedThinkingEn],
         tools: toolsArr,
         model: reqModel,
         latency_ms: 480,
         ttft_ms: 120,
         tok_s: 168.4,
-        input_tokens: 1640,
+        input_tokens: hasImages ? 2080 : 1640,
         output_tokens: 220,
         cache_read_tokens: 1320,
         cache_hit_pct: 80,
@@ -4281,13 +4750,24 @@
             timers.push(setTimeout(() => { if (!closed) fn(); }, ms));
           };
 
-          push({ type: 'start', item_id: itemId, id: itemId, max_steps: 0 });
+          push({
+            type: 'start',
+            item_id: itemId,
+            id: itemId,
+            question: q,
+            ...(hasImages ? { images: normImages } : {}),
+            max_steps: 0,
+          });
           sched(30, () => push({ type: 'thinking_delta', delta: think1 }));
-          sched(65, () => push({ type: 'tool_start', call_id: tc1, name: 'read_adapter', args: toolsArr[0].args, thinking: think1, ts: toolsArr[0].ts }));
-          sched(115, () => push({ type: 'tool_end', call_id: tc1, name: 'read_adapter', ok: true, duration_ms: 92, thinking: think1, output: out1 }));
+          sched(65, () => push({ type: 'tool_start', call_id: tc1, name: tool1Name, args: toolsArr[0].args, thinking: think1, ts: toolsArr[0].ts }));
+          sched(115, () => push({
+            type: 'tool_end', call_id: tc1, name: tool1Name, ok: true, duration_ms: 92,
+            thinking: think1, output: out1,
+            ...(tool1ShotUrl ? { screenshot_url: tool1ShotUrl } : {}),
+          }));
           sched(150, () => push({ type: 'thinking_delta', delta: think2 }));
-          sched(185, () => push({ type: 'tool_start', call_id: tc2, name: 'check_infra', args: toolsArr[1].args, thinking: think2, ts: toolsArr[1].ts }));
-          sched(235, () => push({ type: 'tool_end', call_id: tc2, name: 'check_infra', ok: true, duration_ms: 108, thinking: think2, output: out2 }));
+          sched(185, () => push({ type: 'tool_start', call_id: tc2, name: tool2Name, args: toolsArr[1].args, thinking: think2, ts: toolsArr[1].ts }));
+          sched(235, () => push({ type: 'tool_end', call_id: tc2, name: tool2Name, ok: true, duration_ms: 108, thinking: think2, output: out2 }));
 
           const chunkSize = 36;
           let off = 0;
@@ -4303,7 +4783,7 @@
               sess.side_questions = Array.isArray(sess.side_questions) ? sess.side_questions : [];
               sess.side_questions.push(finalItem);
             }
-            push({ type: 'done', ok: true, item_id: itemId, id: itemId, item: finalItem, answer, model: reqModel, latency_ms: 480 });
+            push({ type: 'done', ok: true, item_id: itemId, id: itemId, item: viewSideQuestion(finalItem), answer, model: reqModel, latency_ms: 480 });
             closeNow();
           });
         },
@@ -4324,18 +4804,47 @@
       const sid = decodeURIComponent(mAgBtwSync[1]);
       const sess = state.agentSessions.find((x) => x.id === sid) || null;
       const q = String(body?.question || '').trim();
+      const normImages = normalizeDemoSessionImages(sid, body?.images, sess);
+      const hasImages = normImages.length > 0;
+      if (!q && !hasImages) {
+        return jsonResponse({ ok: false, error: L('旁路提问内容或图片不能为空', 'Side question text or image cannot be empty') }, 400);
+      }
       const reqModel = String(body?.llm_model || sess?.llm_model || 'gpt-5.4-mini').trim() || 'gpt-5.4-mini';
       const itemId = `btw_${randHex(6)}`;
-      const answer = L(
-        `关于「${q}」：当前为纯前端静态演示站，展示与 Studio 一致的 \`/btw\` 旁路答疑交互；本地运行后将连接真实大模型上下文解答。`,
-        `Regarding "${q}": this is a pure-frontend static demo showcasing Studio's \`/btw\` side-question flow. Run locally to query your real LLM with live session context.`
-      );
-      const item = { id: itemId, question: q, answer, model: reqModel, latency_ms: 195, ts: nowDateTime() };
+      const imgNamesZh = normImages.map((im) => im.name).join('、');
+      const imgNamesEn = normImages.map((im) => im.name).join(', ');
+      const answerZh = hasImages
+        ? `${q ? `结合上传截图（\`${imgNamesZh}\`）关于「${q}」：` : `已读取上传截图（\`${imgNamesZh}\`）：`}当前为纯前端静态演示站，展示与 Studio 一致的 \`/btw\` 多模态旁路答疑交互；本地运行后将连接真实视觉大模型解答。`
+        : `关于「${q}」：当前为纯前端静态演示站，展示与 Studio 一致的 \`/btw\` 旁路答疑交互；本地运行后将连接真实大模型上下文解答。`;
+      const answerEn = hasImages
+        ? `${q ? `Regarding "${q}" with uploaded image(s) (\`${imgNamesEn}\`): ` : `Reviewed uploaded image(s) (\`${imgNamesEn}\`): `}this is a pure-frontend static demo showcasing Studio's multimodal \`/btw\` side-question flow. Run locally to query live vision models.`
+        : `Regarding "${q}": this is a pure-frontend static demo showcasing Studio's \`/btw\` side-question flow. Run locally to query your real LLM with live session context.`;
+      const answer = L(answerZh, answerEn);
+      const item = {
+        id: itemId,
+        question: q,
+        ...(hasImages ? { images: normImages } : {}),
+        answer,
+        _i18n_answer: [answerZh, answerEn],
+        model: reqModel,
+        latency_ms: 195,
+        ts: nowDateTime(),
+      };
       if (sess) {
         sess.side_questions = Array.isArray(sess.side_questions) ? sess.side_questions : [];
         sess.side_questions.push(item);
       }
-      return jsonResponse({ ok: true, item_id: itemId, item, question: q, answer, model: reqModel, latency_ms: 195 });
+      const pubItem = viewSideQuestion(item);
+      return jsonResponse({
+        ok: true,
+        item_id: itemId,
+        item: pubItem,
+        question: q,
+        ...(hasImages ? { images: normImages } : {}),
+        answer,
+        model: reqModel,
+        latency_ms: 195,
+      });
     }
 
     return jsonResponse({ ok: false, error: `Demo route not found: ${method} ${path}` }, 404);
