@@ -216,7 +216,7 @@
       <text x="56" y="114" fill="#a1a1aa" font-family="ui-monospace,Consolas,monospace" font-size="12">${safePath}</text>
       <rect x="56" y="144" width="528" height="140" rx="10" fill="#18181b" stroke="#3f3f46" stroke-dasharray="6 4"/>
       <text x="320" y="210" text-anchor="middle" fill="#a1a1aa" font-family="sans-serif" font-size="14">RegisterHub Demo Multimodal Preview</text>
-      <text x="320" y="236" text-anchor="middle" fill="#71717a" font-family="ui-monospace,Consolas,monospace" font-size="11">Pure-Frontend Offline Mock · v1.5.9</text>
+      <text x="320" y="236" text-anchor="middle" fill="#71717a" font-family="ui-monospace,Consolas,monospace" font-size="11">Pure-Frontend Offline Mock · v1.6.0</text>
     </svg>`;
     return new TextEncoder().encode(svg);
   }
@@ -625,7 +625,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.5.9',
+      version: '1.6.0',
       features: {
         fleet: true,
         materials: false,
@@ -930,6 +930,41 @@
         pinned_models: ['claude-sonnet-4-6', 'claude-opus-4-6'],
         catalog_models: ['claude-sonnet-4-6', 'claude-opus-4-6'],
         health: { status: 'ok', state: 'ok', last_latency_ms: 248 },
+      },
+      {
+        id: 'demo_gemini',
+        name: 'Google Gemini 原生演示通道 (Demo)',
+        _i18n_name: ['Google Gemini 原生演示通道 (Demo)', 'Google Gemini Native Demo Channel (Demo)'],
+        format: 'gemini',
+        model: 'gemini-2.5-pro',
+        base_url: 'https://generativelanguage.googleapis.com/v1beta',
+        proxy_url: '',
+        api_key_hint: 'AIzaSy...demo',
+        has_key: true,
+        max_tokens: 8192,
+        max_tokens_field: 'max_tokens',
+        temperature: 0.2,
+        priority: 3,
+        context_window_k: 1000,
+        model_context_windows: {
+          'gemini-2.5-pro': 1000,
+          'gemini-2.5-flash': 1000,
+          'gemini-2.5-flash-lite': 1000,
+          'gemini-3-flash-preview': 1000,
+          'gemini-3.1-pro-preview': 1000,
+        },
+        model_reasoning_caps: {},
+        thinking_mode: 'none',
+        reasoning_effort: 'none',
+        streaming: true,
+        active: false,
+        enabled: true,
+        key_count: 1,
+        healthy_key_count: 1,
+        key_pool: [{ id: 'k_demo_3', hint: 'AIzaSy...demo', key_hint: 'AIzaSy...demo', state: 'ok', fails: 0 }],
+        pinned_models: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3-flash-preview'],
+        catalog_models: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.1-pro-preview'],
+        health: { status: 'ok', state: 'ok', last_latency_ms: 218 },
       },
     ],
     activeLlmId: 'community_deepseek',
@@ -1430,7 +1465,8 @@
     { re: /gpt-5/i, tier: 'GPT-5', inP: 1.25, outP: 10.0, crP: 0.125, cwP: 1.25 },
     { re: /claude-opus/i, tier: 'Claude Opus 4', inP: 15.0, outP: 75.0, crP: 1.5, cwP: 18.75 },
     { re: /claude-sonnet/i, tier: 'Claude Sonnet 4', inP: 3.0, outP: 15.0, crP: 0.3, cwP: 3.75 },
-    { re: /gemini-2\.5-flash/i, tier: 'Gemini 2.5 Flash', inP: 0.15, outP: 0.6, crP: 0.015, cwP: 0.15 },
+    { re: /gemini-2\.5-pro|gemini-3(?:\.\d+)?-pro/i, tier: 'Gemini Pro', inP: 1.25, outP: 10.0, crP: 0.3125, cwP: 1.25 },
+    { re: /gemini-2\.5-flash|gemini-3(?:\.\d+)?-flash/i, tier: 'Gemini Flash', inP: 0.15, outP: 0.6, crP: 0.015, cwP: 0.15 },
     { re: /gpt-4o-mini/i, tier: 'GPT-4o Mini', inP: 0.15, outP: 0.6, crP: 0.075, cwP: 0.15 },
   ];
 
@@ -1553,7 +1589,7 @@
       { profile_id: 'community_deepseek', profile_name: '多模型聚合演示通道 (Demo)', format: 'openai', model: 'deepseek-v4.1-flash-1017', session_id: 'ag_demo_acmespeech', baseIn: 148000, hitRatio: 0.93, cwRatio: 0.0, outRatio: 0.022, ttft: 640, tokS: 228 },
       { profile_id: 'community_deepseek', profile_name: '多模型聚合演示通道 (Demo)', format: 'openai', model: 'gpt-5.4-mini', session_id: 'ag_demo_slider', baseIn: 68000, hitRatio: 0.81, cwRatio: 0.0, outRatio: 0.036, ttft: 520, tokS: 168 },
       { profile_id: 'demo_anthropic', profile_name: 'Claude 直连演示通道 (Demo)', format: 'anthropic', model: 'claude-sonnet-4-6', session_id: 'ag_demo_acmespeech', baseIn: 46000, hitRatio: 0.84, cwRatio: 0.05, outRatio: 0.042, ttft: 890, tokS: 116 },
-      { profile_id: 'community_deepseek', profile_name: '多模型聚合演示通道 (Demo)', format: 'openai', model: 'gemini-2.5-flash', session_id: 'ag_demo_novaapi', baseIn: 32000, hitRatio: 0.68, cwRatio: 0.0, outRatio: 0.031, ttft: 410, tokS: 254 },
+      { profile_id: 'demo_gemini', profile_name: 'Google Gemini 原生演示通道 (Demo)', format: 'gemini', model: 'gemini-2.5-flash', session_id: 'ag_demo_novaapi', baseIn: 32000, hitRatio: 0.68, cwRatio: 0.0, outRatio: 0.031, ttft: 410, tokS: 254 },
     ];
 
     // Seed 60 days of realistic daily activity (higher density in last 14 days & last 24h)
@@ -3671,6 +3707,134 @@
     }
 
     // 10. AI Engine (LLM Profiles & Agent Config)
+    const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
+    const DEFAULT_ANTHROPIC_BASE_URL = 'https://api.anthropic.com';
+    const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
+    const DEMO_GEMINI_MODELS = [
+      { id: 'gemini-2.5-pro', name: 'models/gemini-2.5-pro', context_window: 1048576, inputTokenLimit: 1048576, outputTokenLimit: 65536 },
+      { id: 'gemini-2.5-flash', name: 'models/gemini-2.5-flash', context_window: 1048576, inputTokenLimit: 1048576, outputTokenLimit: 65536 },
+      { id: 'gemini-2.5-flash-lite', name: 'models/gemini-2.5-flash-lite', context_window: 1048576, inputTokenLimit: 1048576, outputTokenLimit: 65536 },
+      { id: 'gemini-3-flash-preview', name: 'models/gemini-3-flash-preview', context_window: 1048576, inputTokenLimit: 1048576, outputTokenLimit: 65536 },
+      { id: 'gemini-3.1-pro-preview', name: 'models/gemini-3.1-pro-preview', context_window: 1048576, inputTokenLimit: 1048576, outputTokenLimit: 65536 },
+    ];
+    const normalizeDemoLlmFormat = (rawFmt, fallback = 'openai') => {
+      const f = String(rawFmt || '').trim().toLowerCase();
+      if (!f) return fallback;
+      if (f === 'responses' || f === 'openai-responses') return 'openai-responses';
+      if (f === 'anthropic') return 'anthropic';
+      if (f === 'gemini' || f === 'google' || f === 'google-gemini' || f === 'gemini-native') return 'gemini';
+      if (f === 'openai') return 'openai';
+      return fallback;
+    };
+    const normalizeDemoLlmBaseUrl = (fmt, rawUrl) => {
+      const s = String(rawUrl || '').trim().replace(/\/+$/, '');
+      if (s) return s;
+      if (fmt === 'gemini') return DEFAULT_GEMINI_BASE_URL;
+      if (fmt === 'anthropic') return DEFAULT_ANTHROPIC_BASE_URL;
+      return DEFAULT_OPENAI_BASE_URL;
+    };
+    const defaultDemoModelForFormat = (fmt) => {
+      if (fmt === 'gemini') return 'gemini-2.5-pro';
+      if (fmt === 'anthropic') return 'claude-sonnet-4-6';
+      return 'gpt-4o-mini';
+    };
+    const inferDemoContextK = (model, fmt) => {
+      const m = String(model || '').trim().toLowerCase();
+      if (
+        fmt === 'gemini' ||
+        /^gemini-(?:1\.5|2\.|3|4)/.test(m) ||
+        /^(?:gpt-4\.1|gpt-5|gpt-6|deepseek-v4|claude-(?:opus|sonnet)-4[.-]6)/.test(m)
+      ) {
+        return 1000;
+      }
+      if (/^claude-/.test(m) || /^o[134]/.test(m)) return 200;
+      return 128;
+    };
+    const collectIncomingDemoKeys = (payload) => {
+      const out = [];
+      const seen = new Set();
+      if (Array.isArray(payload?.api_keys)) {
+        for (const item of payload.api_keys) {
+          const s = String(item || '').trim();
+          if (s && !seen.has(s)) { seen.add(s); out.push(s); }
+        }
+      }
+      const single = String(payload?.api_key || '').trim();
+      if (single && !seen.has(single)) { seen.add(single); out.unshift(single); }
+      return out;
+    };
+    const isDefaultBaseUrl = (url) => {
+      const s = String(url || '').trim().replace(/\/+$/, '');
+      return !s || s === DEFAULT_OPENAI_BASE_URL || s === DEFAULT_ANTHROPIC_BASE_URL || s === DEFAULT_GEMINI_BASE_URL;
+    };
+    const applyDemoProfileMutation = (existing, payload) => {
+      const prevFmt = normalizeDemoLlmFormat(existing?.format, 'openai');
+      const fmt = payload?.format !== undefined ? normalizeDemoLlmFormat(payload.format, prevFmt) : prevFmt;
+      const model = String(payload?.model ?? existing?.model ?? '').trim() || defaultDemoModelForFormat(fmt);
+      let baseUrl;
+      if (payload && payload.base_url !== undefined) {
+        baseUrl = normalizeDemoLlmBaseUrl(fmt, payload.base_url);
+      } else if (existing && payload?.format !== undefined && fmt !== prevFmt && isDefaultBaseUrl(existing.base_url)) {
+        baseUrl = normalizeDemoLlmBaseUrl(fmt, '');
+      } else {
+        baseUrl = normalizeDemoLlmBaseUrl(fmt, existing?.base_url || '');
+      }
+      const incomingKeys = collectIncomingDemoKeys(payload);
+      let keyPool = Array.isArray(existing?.key_pool) ? existing.key_pool.map((k) => ({ ...k })) : [];
+      if (incomingKeys.length > 0) {
+        keyPool = incomingKeys.map((k) => ({ id: `k_${randHex(4)}`, hint: maskKey(k), key_hint: maskKey(k), state: 'ok', fails: 0 }));
+      } else if (!existing && keyPool.length === 0) {
+        const defHint = maskKey(fmt === 'gemini' ? 'AIzaSyDemo12345678' : 'sk-demo-12345678');
+        keyPool = [{ id: `k_${randHex(4)}`, hint: defHint, key_hint: defHint, state: 'ok', fails: 0 }];
+      }
+      const ctxVal = payload?.context_window_k != null
+        ? Math.max(16, Math.min(1000, Number(payload.context_window_k) || 128))
+        : (existing?.context_window_k != null && (!payload?.model || payload.model === existing.model)
+            ? existing.context_window_k
+            : inferDemoContextK(model, fmt));
+      const next = {
+        ...(existing || {}),
+        ...(payload || {}),
+        id: existing ? existing.id : (String(payload?.id || '').trim() || `prof_${randHex(5)}`),
+        name: String(payload?.name ?? existing?.name ?? '').trim() || L('自定义渠道', 'Custom Channel'),
+        format: fmt,
+        model,
+        base_url: baseUrl,
+        proxy_url: String(payload?.proxy_url ?? existing?.proxy_url ?? '').trim(),
+        api_key_hint: keyPool[0]?.hint || existing?.api_key_hint || maskKey(fmt === 'gemini' ? 'AIzaSyDemo12345678' : 'sk-demo-12345678'),
+        has_key: keyPool.length > 0 || Boolean(existing?.has_key),
+        max_tokens: payload?.max_tokens != null ? Number(payload.max_tokens) : (existing?.max_tokens ?? 4096),
+        max_tokens_field: fmt === 'openai' ? (payload?.max_tokens_field || existing?.max_tokens_field || 'max_tokens') : 'max_tokens',
+        temperature: payload?.temperature != null ? Number(payload.temperature) : (existing?.temperature ?? 0.2),
+        priority: payload?.priority != null ? Number(payload.priority) : (existing?.priority ?? (state.llmProfiles.length + 1)),
+        context_window_k: ctxVal,
+        model_context_windows: payload?.model_context_windows && typeof payload.model_context_windows === 'object'
+          ? { ...payload.model_context_windows }
+          : (existing?.model_context_windows ? { ...existing.model_context_windows } : {}),
+        model_reasoning_caps: existing?.model_reasoning_caps ? { ...existing.model_reasoning_caps } : {},
+        thinking_mode: payload?.thinking_mode || existing?.thinking_mode || 'none',
+        reasoning_effort: payload?.reasoning_effort || existing?.reasoning_effort || 'none',
+        streaming: payload?.streaming !== undefined ? Boolean(payload.streaming) : (existing?.streaming !== false),
+        active: existing ? Boolean(existing.active) : false,
+        enabled: payload?.enabled !== undefined ? Boolean(payload.enabled) : (existing?.enabled !== false),
+        excluded: payload?.excluded !== undefined ? Boolean(payload.excluded) : Boolean(existing?.excluded),
+        key_pool: keyPool,
+        key_count: keyPool.length,
+        healthy_key_count: keyPool.filter((k) => k.state !== 'resting').length,
+        pinned_models: Array.isArray(payload?.pinned_models)
+          ? [...payload.pinned_models]
+          : (Array.isArray(existing?.pinned_models) ? [...existing.pinned_models] : [model]),
+        catalog_models: Array.isArray(payload?.catalog_models)
+          ? [...payload.catalog_models]
+          : (Array.isArray(existing?.catalog_models) ? [...existing.catalog_models] : []),
+        health: existing?.health || { status: 'ok', state: 'ok', last_latency_ms: fmt === 'gemini' ? 215 : 190 },
+      };
+      delete next.api_key;
+      delete next.api_keys;
+      if (payload && payload.name !== undefined) delete next._i18n_name;
+      return next;
+    };
+
     if (method === 'GET' && path === '/api/llm/profiles') {
       const demoChName = L('DeepSeek V4.1 (演示通道)', 'DeepSeek V4.1 (Demo Channel)');
       return jsonResponse({
@@ -3720,12 +3884,14 @@
       const pid = String(body?.profile_id || '').trim();
       let prof = pid ? state.llmProfiles.find((p) => p.id === pid) : null;
       if (!prof) {
+        const vaultFmt = normalizeDemoLlmFormat(body?.format, 'openai');
+        const vaultModel = String(body?.model || '').trim() || defaultDemoModelForFormat(vaultFmt);
         prof = {
           id: pid || `prof_vault_${randHex(4)}`,
           name: String(body?.name || '').trim() || L(`Key 金库导入 (${projFilter || 'all'})`, `Vault Import (${projFilter || 'all'})`),
-          format: body?.format || 'openai',
-          model: body?.model || 'gpt-4o-mini',
-          base_url: body?.base_url || 'https://api.demo-relay.example/v1',
+          format: vaultFmt,
+          model: vaultModel,
+          base_url: normalizeDemoLlmBaseUrl(vaultFmt, body?.base_url || (vaultFmt === 'openai' ? 'https://api.demo-relay.example/v1' : '')),
           proxy_url: '',
           api_key_hint: maskKey(uniqueKeys[0]),
           has_key: true,
@@ -3733,7 +3899,7 @@
           max_tokens_field: 'max_tokens',
           temperature: 0.2,
           priority: state.llmProfiles.length + 1,
-          context_window_k: 128,
+          context_window_k: inferDemoContextK(vaultModel, vaultFmt),
           model_context_windows: {},
           model_reasoning_caps: {},
           thinking_mode: 'none',
@@ -3742,8 +3908,8 @@
           active: false,
           enabled: true,
           key_pool: [],
-          pinned_models: [body?.model || 'gpt-4o-mini'],
-          catalog_models: [body?.model || 'gpt-4o-mini'],
+          pinned_models: [vaultModel],
+          catalog_models: [vaultModel],
           health: { status: 'ok', state: 'ok', last_latency_ms: 190 },
         };
         state.llmProfiles.push(prof);
@@ -3757,13 +3923,14 @@
       return jsonResponse({ ok: true, imported_keys: newItems.length, total_keys: prof.key_count, profile: viewLlmProfile(prof) });
     }
     if (method === 'POST' && path === '/api/llm/profiles') {
-      const np = {
-        id: `prof_${randHex(5)}`, name: body?.name || L('自定义渠道', 'Custom Channel'), format: body?.format || 'openai',
-        model: body?.model || 'gpt-4o-mini', base_url: body?.base_url || 'https://api.openai.com/v1',
-        api_key_hint: maskKey(body?.api_key || 'sk-demo-12345678'), has_key: true, max_tokens: Number(body?.max_tokens || 4096),
-        max_tokens_field: body?.max_tokens_field || 'max_tokens', temperature: Number(body?.temperature ?? 0.2),
-        priority: state.llmProfiles.length + 1, reasoning_effort: 'none', active: false, enabled: true, health: { status: 'ok', state: 'ok' },
-      };
+      const reqId = String(body?.id || '').trim();
+      const existingIdx = reqId ? state.llmProfiles.findIndex((p) => p.id === reqId) : -1;
+      if (existingIdx >= 0) {
+        const updated = applyDemoProfileMutation(state.llmProfiles[existingIdx], body || {});
+        state.llmProfiles[existingIdx] = updated;
+        return jsonResponse({ ok: true, profile: viewLlmProfile(updated) });
+      }
+      const np = applyDemoProfileMutation(null, body || {});
       state.llmProfiles.push(np);
       return jsonResponse({ ok: true, profile: viewLlmProfile(np) });
     }
@@ -3812,7 +3979,7 @@
         cap = {
           status: 'verified', mode: 'graded', control_type: 'levels', vendor: 'google',
           supported_levels: ml.includes('pro') ? ['low', 'medium', 'high'] : ['off', 'low', 'medium', 'high'],
-          rejected_levels: [], wire_style: 'reasoning_effort',
+          rejected_levels: [], wire_style: prof.format === 'gemini' ? 'gemini_thinking' : 'reasoning_effort',
           summary: '实测分档生效（low→high: 18→64 tok · 演示模拟）',
           _i18n_summary: ['实测分档生效（low→high: 18→64 tok · 演示模拟）', 'Verified graded levels (low→high: 18→64 tok · Demo)'],
           samples: {}, probed_at: nowSec,
@@ -3853,7 +4020,9 @@
       const pid = decodeURIComponent(mProfExport[1]);
       const prof = state.llmProfiles.find((p) => p.id === pid);
       if (!prof) return jsonResponse({ ok: false, error: L(`供应商不存在: ${pid}`, `Provider not found: ${pid}`) }, 404);
-      const demoKey = 'sk-rh-demo-00000000000000000000000000demo';
+      const demoKey = prof.format === 'gemini'
+        ? 'AIzaSyDemo0000000000000000000000000demo'
+        : 'sk-rh-demo-00000000000000000000000000demo';
       if (body?.key_id) return jsonResponse({ ok: true, id: pid, key_id: body.key_id, key: demoKey });
       return jsonResponse({
         ok: true, id: pid, name: viewLlmProfile(prof).name, format: prof.format || 'openai',
@@ -3890,24 +4059,135 @@
         return jsonResponse({ ok: true, active_id: pid });
       }
       if (method === 'POST' && act === 'test') {
-        return jsonResponse({ ok: true, latency_ms: randInt(140, 260), model: body?.model || 'deepseek-chat', reply: 'OK (Demo Ready)' });
+        const prof = state.llmProfiles.find((p) => p.id === pid);
+        if (!prof) return jsonResponse({ ok: false, error: L(`供应商不存在: ${pid}`, `Provider not found: ${pid}`) }, 404);
+        const fmt = normalizeDemoLlmFormat(prof.format, 'openai');
+        const targetModel = String(body?.model || prof.model || defaultDemoModelForFormat(fmt)).trim();
+        const isGemini = fmt === 'gemini';
+        const latencyMs = isGemini ? randInt(155, 290) : randInt(140, 260);
+        const ttftMs = Math.max(80, Math.round(latencyMs * (isGemini ? 0.56 : 0.6)));
+        const tokS = isGemini
+          ? Number((randInt(1680, 2480) / 10).toFixed(1))
+          : Number((randInt(1180, 1960) / 10).toFixed(1));
+        const inputTokens = isGemini ? 28 : 24;
+        const outputTokens = isGemini ? 12 : 8;
+        const activeKeyId = String(body?.key_id || (Array.isArray(prof.key_pool) && prof.key_pool[0]?.id) || '');
+        prof.health = { status: 'ok', state: 'ok', last_latency_ms: latencyMs };
+        recordDemoUsageCall({
+          profileId: prof.id,
+          model: targetModel,
+          sessionId: '',
+          inputTokens,
+          outputTokens,
+          cacheReadTokens: 0,
+          ttftMs,
+          tokS,
+          latencyMs,
+          promptPreview: 'Reply with OK only.',
+        });
+        return jsonResponse({
+          ok: true,
+          format: fmt,
+          model: targetModel,
+          key_id: activeKeyId,
+          latency_ms: latencyMs,
+          ttft_ms: ttftMs,
+          tok_s: tokS,
+          input_tokens: inputTokens,
+          output_tokens: outputTokens,
+          reply: isGemini ? 'OK (Gemini Native REST Demo Ready)' : 'OK (Demo Ready)',
+          thinking: '',
+          error: '',
+        });
       }
       if (method === 'PUT' || method === 'PATCH') {
         const idx = state.llmProfiles.findIndex((p) => p.id === pid);
-        if (idx >= 0) {
-          const next = { ...state.llmProfiles[idx], ...(body || {}) };
-          if (body && body.name !== undefined) delete next._i18n_name;
-          state.llmProfiles[idx] = next;
-        }
-        return jsonResponse({ ok: true, profile: viewLlmProfile(state.llmProfiles[idx]) });
+        if (idx < 0) return jsonResponse({ ok: false, error: L(`供应商不存在: ${pid}`, `Provider not found: ${pid}`) }, 404);
+        const updated = applyDemoProfileMutation(state.llmProfiles[idx], body || {});
+        state.llmProfiles[idx] = updated;
+        return jsonResponse({ ok: true, profile: viewLlmProfile(updated) });
       }
       if (method === 'DELETE') {
         state.llmProfiles = state.llmProfiles.filter((p) => p.id !== pid);
         return jsonResponse({ ok: true });
       }
     }
-    if (method === 'POST' && path === '/api/llm/models') {
-      return jsonResponse({ ok: true, models: ['gpt-5.4-mini', 'gpt-5.4', 'claude-sonnet-4-6', 'claude-opus-4-6', 'deepseek-v4.1-flash-1017', 'deepseek-reasoner', 'gemini-2.5-flash', 'qwen3-coder-plus', 'gpt-4o-mini'] });
+    if (method === 'POST' && (path === '/api/llm/models' || path === '/api/llm/discover')) {
+      const reqPid = String(body?.profile_id || '').trim();
+      const savedProf = reqPid ? state.llmProfiles.find((p) => p.id === reqPid) : null;
+      const rawBase = String(body?.base_url || (savedProf ? savedProf.base_url : '') || '').trim();
+      const isGeminiByUrl = /generativelanguage\.googleapis\.com/i.test(rawBase);
+      const rawFmt = String(body?.format || (savedProf ? savedProf.format : '') || '').trim();
+      const effFmt = rawFmt
+        ? normalizeDemoLlmFormat(rawFmt, isGeminiByUrl ? 'gemini' : 'openai')
+        : (isGeminiByUrl ? 'gemini' : 'openai');
+      const isGemini = effFmt === 'gemini' || isGeminiByUrl;
+      const isAnthropic = !isGemini && (effFmt === 'anthropic' || /api\.anthropic\.com/i.test(rawBase));
+
+      let modelIds;
+      let modelData;
+      let ctxMap;
+      let topContextWindow = 0;
+      if (isGemini) {
+        modelIds = DEMO_GEMINI_MODELS.map((m) => m.id);
+        modelData = DEMO_GEMINI_MODELS.map((m) => ({ ...m }));
+        ctxMap = Object.fromEntries(modelIds.map((id) => [id, 1000]));
+        topContextWindow = 1048576;
+      } else if (isAnthropic) {
+        modelIds = ['claude-sonnet-4-6', 'claude-opus-4-6', 'claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219'];
+        ctxMap = {
+          'claude-sonnet-4-6': 1000,
+          'claude-opus-4-6': 1000,
+          'claude-sonnet-4-20250514': 200,
+          'claude-3-7-sonnet-20250219': 200,
+        };
+        modelData = modelIds.map((id) => ({ id, context_window: ctxMap[id] * 1000 }));
+        topContextWindow = 1000000;
+      } else {
+        modelIds = [
+          'gpt-5.4-mini', 'gpt-5.4', 'claude-sonnet-4-6', 'claude-opus-4-6',
+          'deepseek-v4.1-flash-1017', 'deepseek-reasoner', 'gemini-2.5-flash',
+          'qwen3-coder-plus', 'gpt-4o-mini',
+        ];
+        ctxMap = {
+          'gpt-5.4-mini': 1000,
+          'gpt-5.4': 1000,
+          'claude-sonnet-4-6': 1000,
+          'claude-opus-4-6': 1000,
+          'deepseek-v4.1-flash-1017': 1000,
+          'deepseek-reasoner': 128,
+          'gemini-2.5-flash': 1000,
+          'qwen3-coder-plus': 256,
+          'gpt-4o-mini': 128,
+        };
+        modelData = modelIds.map((id) => ({ id, context_window: ctxMap[id] >= 1000 ? 1048576 : ctxMap[id] * 1024 }));
+        topContextWindow = 1048576;
+      }
+
+      const activeModel = String(body?.model || (savedProf ? savedProf.model : '') || modelIds[0] || '').trim();
+      const detectedCtxK = ctxMap[activeModel] || inferDemoContextK(activeModel, effFmt);
+      let savedFlag = false;
+      if (body?.save_catalog && savedProf) {
+        savedProf.catalog_models = modelIds.slice();
+        savedProf.model_context_windows = { ...(savedProf.model_context_windows || {}), ...ctxMap };
+        if (detectedCtxK && (savedProf.context_window_k === 128 || ctxMap[savedProf.model])) {
+          savedProf.context_window_k = detectedCtxK;
+        }
+        savedFlag = true;
+      }
+      return jsonResponse({
+        ok: true,
+        format: isGemini ? 'gemini' : effFmt,
+        models: modelIds,
+        data: modelData,
+        context_window: topContextWindow,
+        model_context_windows: ctxMap,
+        detected_context_window_k: detectedCtxK,
+        source_url: `${normalizeDemoLlmBaseUrl(isGemini ? 'gemini' : effFmt, rawBase)}/models`,
+        count: modelIds.length,
+        saved: savedFlag,
+        error: '',
+      });
     }
     if (method === 'GET' && path === '/api/llm/usage') {
       return jsonResponse(queryDemoUsage(searchParams));
