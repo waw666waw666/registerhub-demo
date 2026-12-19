@@ -1,4 +1,4 @@
-/* RegisterHub Demo 合规守卫（v1.6.0）
+/* RegisterHub Demo 合规守卫（v1.6.2）
  * 新版 Studio 前端构建已彻底移除卡号/CVV 界面，因此不对 DOM 做任何节点删除，
  * 避免与 React 协调器冲突触发 NotFoundError: removeChild。
  * 本守卫仅保留两项无副作用兼容保护：
