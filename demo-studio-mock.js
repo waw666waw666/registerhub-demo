@@ -637,6 +637,7 @@
         har_studio: true,
         compound: false,
         keys_vault: true,
+        resource_vault: true,
         notify: false,
         pro_sites: true,
         pro_adapters: true,
@@ -1036,6 +1037,7 @@
         'view_image', 'analyze_har', 'check_infra', 'manage_builtin_mail', 'manage_builtin_proxies', 'verify_accounts',
         'detect_captcha_widget', 'grab_captcha_ticket',
         'write_core_file', 'patch_core_file', 'append_ledger', 'read_session_transcript', 'run_dev_command',
+        'vault_list', 'vault_pick_link', 'vault_get_item', 'vault_call_service',
       ],
       enabled_skills: [
         'site-onboarding', 'captcha-and-form-guide', 'har-to-protocol',
@@ -1049,6 +1051,257 @@
     sideQuestionStreams: new Map(),
     sessionFiles: new Map(),
     fleetConfigs: {},
+    vaultSeq: 100,
+    vaultCaptcha: [
+      {
+        id: 'cap_demo_yc',
+        provider: 'yescaptcha',
+        name: 'YesCaptcha 主号 (Demo)',
+        api_base: 'https://api.yescaptcha.com',
+        has_key: true,
+        api_key_hint: 'yc_d****9f2a',
+        _secret: 'yc_demo_client_key_8842109f2a',
+        enabled: true,
+        is_default: true,
+        balance: 18420,
+        currency: 'points',
+        last_checked_at: Math.floor(Date.now() / 1000) - 900,
+        last_error: '',
+        note: '用于按需验证余额演示（仅在用户明确配置时使用）',
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 3,
+        updated_at: Math.floor(Date.now() / 1000) - 900,
+      },
+      {
+        id: 'cap_demo_cs',
+        provider: 'capsolver',
+        name: 'CapSolver 备用 (Demo)',
+        api_base: 'https://api.capsolver.com',
+        has_key: true,
+        api_key_hint: 'CAP-****7c11',
+        _secret: 'CAP-DEMO-990188277c11',
+        enabled: true,
+        is_default: false,
+        balance: 9.65,
+        currency: 'USD',
+        last_checked_at: Math.floor(Date.now() / 1000) - 3600,
+        last_error: '',
+        note: '美元计费备用验证通道',
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 2,
+        updated_at: Math.floor(Date.now() / 1000) - 3600,
+      },
+    ],
+    vaultServices: [
+      {
+        id: 'svc_demo_fc',
+        slug: 'firecrawl',
+        vault_ref: '{{vault:firecrawl}}',
+        name: 'Firecrawl 网页抓取',
+        category: 'crawler',
+        base_url: 'https://api.firecrawl.dev/v1',
+        auth_type: 'bearer',
+        auth_param: 'Authorization',
+        has_secret: true,
+        secret_hint: 'fc-d****3e10',
+        _secret: 'fc-demo-crawler-token-77883e10',
+        extra_headers: {},
+        tags: ['crawler', 'markdown'],
+        site_scope: '*',
+        enabled: true,
+        note: 'POST /scrape {"url": "...", "formats": ["markdown"]}',
+        use_count: 14,
+        last_used_at: Math.floor(Date.now() / 1000) - 1200,
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 5,
+        updated_at: Math.floor(Date.now() / 1000) - 1200,
+      },
+      {
+        id: 'svc_demo_tv',
+        slug: 'tavily',
+        vault_ref: '{{vault:tavily}}',
+        name: 'Tavily 搜索 API',
+        category: 'search',
+        base_url: 'https://api.tavily.com',
+        auth_type: 'bearer',
+        auth_param: 'Authorization',
+        has_secret: true,
+        secret_hint: 'tvly****a41b',
+        _secret: 'tvly-demo-search-key-6620a41b',
+        extra_headers: {},
+        tags: ['search', 'docs'],
+        site_scope: '*',
+        enabled: true,
+        note: 'POST /search {"query": "..."}',
+        use_count: 8,
+        last_used_at: Math.floor(Date.now() / 1000) - 2400,
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 4,
+        updated_at: Math.floor(Date.now() / 1000) - 2400,
+      },
+      {
+        id: 'svc_demo_gh',
+        slug: 'github_api',
+        vault_ref: '{{vault:github_api}}',
+        name: 'GitHub API Token',
+        category: 'dev',
+        base_url: 'https://api.github.com',
+        auth_type: 'bearer',
+        auth_param: 'Authorization',
+        has_secret: true,
+        secret_hint: 'ghp_****91de',
+        _secret: 'ghp_demo_token_550191de',
+        extra_headers: {},
+        tags: ['github', 'dev'],
+        site_scope: '*',
+        enabled: true,
+        note: 'GET /user 校验仓库与开发资料',
+        use_count: 5,
+        last_used_at: Math.floor(Date.now() / 1000) - 5400,
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 6,
+        updated_at: Math.floor(Date.now() / 1000) - 5400,
+      },
+    ],
+    vaultLinks: [
+      {
+        id: 'lnk_demo_1',
+        category: 'github',
+        value: 'https://github.com/linus-build-lab',
+        label: '开源主号',
+        tags: ['dev', 'ai'],
+        site_scope: '*',
+        status: 'active',
+        use_count: 3,
+        last_used_at: Math.floor(Date.now() / 1000) - 1800,
+        last_used_site: 'demo_ai_cloud',
+        used_sites: ['demo_ai_cloud', 'demo_vector_db'],
+        note: '',
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 4,
+        updated_at: Math.floor(Date.now() / 1000) - 1800,
+      },
+      {
+        id: 'lnk_demo_2',
+        category: 'github',
+        value: 'https://github.com/mira-cloud-ops',
+        label: '自动化号',
+        tags: ['dev', 'ops'],
+        site_scope: '*',
+        status: 'active',
+        use_count: 1,
+        last_used_at: Math.floor(Date.now() / 1000) - 7200,
+        last_used_site: 'demo_ai_cloud',
+        used_sites: ['demo_ai_cloud'],
+        note: '',
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 3,
+        updated_at: Math.floor(Date.now() / 1000) - 7200,
+      },
+      {
+        id: 'lnk_demo_3',
+        category: 'website',
+        value: 'https://dev-lab.example.org',
+        label: '个人项目站',
+        tags: ['portfolio'],
+        site_scope: '*',
+        status: 'active',
+        use_count: 2,
+        last_used_at: Math.floor(Date.now() / 1000) - 3600,
+        last_used_site: 'demo_vector_db',
+        used_sites: ['demo_vector_db'],
+        note: '',
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 3,
+        updated_at: Math.floor(Date.now() / 1000) - 3600,
+      },
+      {
+        id: 'lnk_demo_4',
+        category: 'social',
+        value: 'https://x.com/mira_systems',
+        label: '技术动态号',
+        tags: ['social'],
+        site_scope: '*',
+        status: 'active',
+        use_count: 0,
+        last_used_at: 0,
+        last_used_site: '',
+        used_sites: [],
+        note: '',
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 2,
+        updated_at: Math.floor(Date.now() / 1000) - 86400 * 2,
+      },
+      {
+        id: 'lnk_demo_5',
+        category: 'invite',
+        value: 'EARLY-DEV-2026-DEMO',
+        label: '内测通用码',
+        tags: ['beta'],
+        site_scope: '*',
+        status: 'active',
+        use_count: 1,
+        last_used_at: Math.floor(Date.now() / 1000) - 4200,
+        last_used_site: 'demo_ai_cloud',
+        used_sites: ['demo_ai_cloud'],
+        note: '',
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 1,
+        updated_at: Math.floor(Date.now() / 1000) - 4200,
+      },
+    ],
+    vaultItems: [
+      {
+        id: 'itm_demo_bio',
+        slug: 'dev_bio',
+        kind: 'text',
+        title: '通用英文开发者简介',
+        account_or_key: '',
+        content: 'Independent software engineer building local-first developer tools, workflow automation, and API evaluation pipelines.',
+        has_secret: false,
+        secret_hint: '',
+        _secret: '',
+        allow_agent_read: true,
+        tags: ['bio', 'profile'],
+        site_scope: '*',
+        enabled: true,
+        note: '适用于开发平台表单 About / Use Case 栏目',
+        use_count: 9,
+        last_used_at: Math.floor(Date.now() / 1000) - 1500,
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 5,
+        updated_at: Math.floor(Date.now() / 1000) - 1500,
+      },
+      {
+        id: 'itm_demo_kv',
+        slug: 'company_name',
+        kind: 'kv',
+        title: '默认组织 / 公司名',
+        account_or_key: 'organization',
+        content: 'Northwind Open Tooling Studio',
+        has_secret: false,
+        secret_hint: '',
+        _secret: '',
+        allow_agent_read: true,
+        tags: ['org'],
+        site_scope: '*',
+        enabled: true,
+        note: '',
+        use_count: 4,
+        last_used_at: Math.floor(Date.now() / 1000) - 3200,
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 4,
+        updated_at: Math.floor(Date.now() / 1000) - 3200,
+      },
+      {
+        id: 'itm_demo_totp',
+        slug: 'main_2fa',
+        kind: 'totp',
+        title: '开发者主账号 2FA',
+        account_or_key: 'dev@example.org',
+        content: '',
+        has_secret: true,
+        secret_hint: 'JBSW****3PXP',
+        _secret: 'JBSWY3DPEHPK3PXP',
+        allow_agent_read: false,
+        tags: ['2fa'],
+        site_scope: '*',
+        enabled: true,
+        note: 'Agent 仅获取 6 位实时动态口令',
+        use_count: 6,
+        last_used_at: Math.floor(Date.now() / 1000) - 600,
+        created_at: Math.floor(Date.now() / 1000) - 86400 * 3,
+        updated_at: Math.floor(Date.now() / 1000) - 600,
+      },
+    ],
   };
 
   function viewProxyEntry(p) {
@@ -1181,6 +1434,10 @@
       { name: 'append_ledger', label: L('追加写入台账', 'Append Ledger'), description: L('向 results/**/*.txt|.jsonl 加锁去重追加记录，永不覆盖历史', 'Locked deduplicated append-only writes to results/**/*.txt|.jsonl'), risk: 'write', category: 'dev' },
       { name: 'read_session_transcript', label: L('直读会话对话记录', 'Read Session Transcript'), description: L('按 session_id 分页/关键词直读本地会话完整消息记录', 'Read persisted session transcript by ID with pagination & keyword filter'), risk: 'read', category: 'dev' },
       { name: 'run_dev_command', label: L('执行白名单开发命令', 'Run Dev Command'), description: L('无 shell 执行 python/pytest/git/node/npm 白名单命令（禁 git push/reset）', 'Run whitelisted python/pytest/git/node/npm commands without shell (blocks push/reset)'), risk: 'exec', category: 'dev' },
+      { name: 'vault_list', label: L('浏览素材库目录', 'List Resource Vault'), description: L('只读浏览素材库预置的验证服务、外部爬虫 API、主页链接池与常用资料目录（零明文密钥）', 'Browse configured verification services, external APIs, link pools and reusable items without plaintext secrets'), risk: 'read', category: 'vault' },
+      { name: 'vault_pick_link', label: L('抽取素材库链接', 'Pick Vault Link'), description: L('从主页链接池原子抽取跨站可复用的 GitHub 主页、网站或邀请码（同站自动防撞）', 'Atomically pick a cross-site reusable GitHub/website/invite link while avoiding same-site collisions'), risk: 'write', category: 'vault' },
+      { name: 'vault_get_item', label: L('读取素材库资料', 'Read Vault Item'), description: L('按 slug 读取常用文本、固定字段或 2FA 实时 6 位动态口令', 'Fetch reusable text/kv snippet or live 6-digit TOTP code by slug'), risk: 'read', category: 'vault' },
+      { name: 'vault_call_service', label: L('调用素材库外部接口', 'Call Vault API'), description: L('通过预置爬虫/搜索/平台 API 发起同源受控 HTTPS 调用（执行层注入密钥并自动脱敏）', 'Invoke configured crawler/search/platform APIs with same-origin execution-layer secret injection'), risk: 'exec', category: 'vault' },
     ];
   }
   function viewAgentPlanStep(st) {
@@ -5173,6 +5430,534 @@
         model: reqModel,
         latency_ms: 195,
       });
+    }
+
+    // ---------- Resource Vault (/api/vault/*) ----------
+    const vaultCaptchaPresets = [
+      { provider: 'yescaptcha', label: 'YesCaptcha', default_base: 'https://api.yescaptcha.com', currency: 'points', hint: L('支持多类验证任务，余额单位为点数', 'Supports multiple verification tasks, billed in points') },
+      { provider: '2captcha', label: '2Captcha', default_base: 'https://api.2captcha.com', currency: 'USD', hint: L('余额单位为美元', 'Billed in USD') },
+      { provider: 'capsolver', label: 'CapSolver', default_base: 'https://api.capsolver.com', currency: 'USD', hint: L('余额单位为美元', 'Billed in USD') },
+      { provider: 'custom', label: L('自定义验证服务', 'Custom HTTPS'), default_base: '', currency: '', hint: L('兼容 /getBalance 的自定义 HTTPS 接口', 'Custom HTTPS /getBalance endpoint') },
+    ];
+    const vaultServicePresets = [
+      { id: 'firecrawl', name: 'Firecrawl 网页抓取', slug: 'firecrawl', category: 'crawler', base_url: 'https://api.firecrawl.dev/v1', auth_type: 'bearer', auth_param: 'Authorization', note: 'POST /scrape {"url": "..."}' },
+      { id: 'jina', name: 'Jina Reader 网页读取', slug: 'jina_reader', category: 'crawler', base_url: 'https://r.jina.ai', auth_type: 'bearer', auth_param: 'Authorization', note: 'GET /{target_url}' },
+      { id: 'scrapingbee', name: 'ScrapingBee', slug: 'scrapingbee', category: 'crawler', base_url: 'https://app.scrapingbee.com/api/v1', auth_type: 'query', auth_param: 'api_key', note: 'GET /?url=...' },
+      { id: 'apify', name: 'Apify Actor API', slug: 'apify', category: 'crawler', base_url: 'https://api.apify.com/v2', auth_type: 'bearer', auth_param: 'Authorization', note: '调用 Apify 托管爬虫与数据集接口' },
+      { id: 'tavily', name: 'Tavily 搜索 API', slug: 'tavily', category: 'search', base_url: 'https://api.tavily.com', auth_type: 'bearer', auth_param: 'Authorization', note: 'POST /search {"query": "..."}' },
+      { id: 'exa', name: 'Exa 语义搜索', slug: 'exa', category: 'search', base_url: 'https://api.exa.ai', auth_type: 'header', auth_param: 'x-api-key', note: 'POST /search' },
+      { id: 'serpapi', name: 'SerpAPI', slug: 'serpapi', category: 'search', base_url: 'https://serpapi.com', auth_type: 'query', auth_param: 'api_key', note: 'GET /search.json?q=...' },
+      { id: 'github_api', name: 'GitHub API Token', slug: 'github_api', category: 'dev', base_url: 'https://api.github.com', auth_type: 'bearer', auth_param: 'Authorization', note: 'GET /user' },
+      { id: 'cloudflare_api', name: 'Cloudflare API Token', slug: 'cloudflare_api', category: 'dev', base_url: 'https://api.cloudflare.com/client/v4', auth_type: 'bearer', auth_param: 'Authorization', note: 'Cloudflare DNS / Email Routing API' },
+    ];
+    const stripVaultSecret = (obj) => {
+      const { _secret, ...pub } = obj;
+      return pub;
+    };
+    const computeVaultSummary = () => {
+      const sbc = { crawler: 0, search: 0, dev: 0, sms: 0, other: 0 };
+      state.vaultServices.forEach((s) => { sbc[s.category] = (sbc[s.category] || 0) + 1; });
+      const lbc = { github: 0, website: 0, social: 0, invite: 0, other: 0 };
+      state.vaultLinks.forEach((l) => { lbc[l.category] = (lbc[l.category] || 0) + 1; });
+      const ibk = { text: 0, kv: 0, account: 0, totp: 0 };
+      state.vaultItems.forEach((i) => { ibk[i.kind] = (ibk[i.kind] || 0) + 1; });
+      const defCap = state.vaultCaptcha.find((c) => c.is_default && c.enabled);
+      return {
+        captcha_total: state.vaultCaptcha.length,
+        captcha_enabled: state.vaultCaptcha.filter((c) => c.enabled).length,
+        captcha_default_provider: defCap ? defCap.provider : '',
+        services_total: state.vaultServices.length,
+        services_enabled: state.vaultServices.filter((s) => s.enabled).length,
+        services_by_category: sbc,
+        links_total: state.vaultLinks.length,
+        links_active: state.vaultLinks.filter((l) => l.status === 'active').length,
+        links_by_category: lbc,
+        items_total: state.vaultItems.length,
+        items_enabled: state.vaultItems.filter((i) => i.enabled).length,
+        items_by_kind: ibk,
+        total_entries: state.vaultCaptcha.length + state.vaultServices.length + state.vaultLinks.length + state.vaultItems.length,
+      };
+    };
+    const maskDemoSecret = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (s.length <= 8) return `${s.slice(0, 2)}****`;
+      return `${s.slice(0, 4)}****${s.slice(-4)}`;
+    };
+    const parseDemoTags = (raw) => {
+      if (Array.isArray(raw)) return raw.map((x) => String(x).trim()).filter(Boolean);
+      return String(raw || '').split(/[,，;\s]+/).map((x) => x.trim()).filter(Boolean);
+    };
+    const inferDemoLinkCat = (val) => {
+      const low = String(val || '').toLowerCase();
+      if (low.includes('github.com/')) return 'github';
+      if (/(x\.com|twitter\.com|linkedin\.com|huggingface\.co|kaggle\.com|gitlab\.com)\//.test(low)) return 'social';
+      if (/^https?:\/\//.test(low)) return 'website';
+      return 'invite';
+    };
+    const ensureUniqueSlug = (list, desired, selfId) => {
+      const base = desired || `item_${++state.vaultSeq}`;
+      let cand = base;
+      let n = 2;
+      while (list.some((x) => x.slug === cand && x.id !== selfId)) {
+        cand = `${base}_${n++}`;
+      }
+      return cand;
+    };
+
+    if (method === 'GET' && path === '/api/vault/overview') {
+      return jsonResponse({
+        summary: computeVaultSummary(),
+        captcha_presets: vaultCaptchaPresets,
+        service_presets: vaultServicePresets,
+        service_categories: ['crawler', 'search', 'dev', 'sms', 'other'],
+        service_auth_types: ['bearer', 'header', 'query', 'basic', 'none'],
+        link_categories: ['github', 'website', 'social', 'invite', 'other'],
+        item_kinds: ['text', 'kv', 'account', 'totp'],
+      });
+    }
+    if (method === 'GET' && path === '/api/vault/captcha') {
+      return jsonResponse({
+        items: state.vaultCaptcha.map(stripVaultSecret),
+        presets: vaultCaptchaPresets,
+        summary: computeVaultSummary(),
+      });
+    }
+    if (method === 'POST' && path === '/api/vault/captcha') {
+      const now = Math.floor(Date.now() / 1000);
+      const prov = String(body.provider || 'yescaptcha').toLowerCase();
+      const preset = vaultCaptchaPresets.find((p) => p.provider === prov);
+      if (!preset) return jsonResponse({ detail: `不支持的验证服务类型: ${prov}` }, 400);
+      const existing = body.id ? state.vaultCaptcha.find((c) => c.id === body.id) : null;
+      const key = String(body.api_key || '').trim();
+      if (!existing && !key) return jsonResponse({ detail: '新增验证服务必须填写 API Key' }, 400);
+      if (body.is_default || (!existing && state.vaultCaptcha.length === 0)) {
+        state.vaultCaptcha.forEach((c) => { c.is_default = false; });
+      }
+      if (existing) {
+        existing.provider = prov;
+        existing.name = String(body.name || preset.label).trim();
+        existing.api_base = String(body.api_base || preset.default_base).trim();
+        existing.currency = preset.currency || existing.currency || '';
+        if (key && key !== '***' && key !== existing.api_key_hint) {
+          existing._secret = key;
+          existing.api_key_hint = maskDemoSecret(key);
+          existing.has_key = true;
+        }
+        existing.enabled = body.enabled !== false;
+        if (body.is_default) existing.is_default = true;
+        existing.note = String(body.note || '');
+        existing.updated_at = now;
+        return jsonResponse({ ok: true, item: stripVaultSecret(existing), summary: computeVaultSummary() });
+      }
+      const created = {
+        id: `cap_demo_${++state.vaultSeq}`,
+        provider: prov,
+        name: String(body.name || preset.label).trim(),
+        api_base: String(body.api_base || preset.default_base).trim(),
+        has_key: true,
+        api_key_hint: maskDemoSecret(key),
+        _secret: key,
+        enabled: body.enabled !== false,
+        is_default: Boolean(body.is_default || state.vaultCaptcha.length === 0),
+        balance: null,
+        currency: preset.currency || '',
+        last_checked_at: 0,
+        last_error: '',
+        note: String(body.note || ''),
+        created_at: now,
+        updated_at: now,
+      };
+      state.vaultCaptcha.unshift(created);
+      return jsonResponse({ ok: true, item: stripVaultSecret(created), summary: computeVaultSummary() });
+    }
+    const mVaultCapDef = path.match(/^\/api\/vault\/captcha\/([^/]+)\/default$/);
+    if (method === 'POST' && mVaultCapDef) {
+      const id = decodeURIComponent(mVaultCapDef[1]);
+      const it = state.vaultCaptcha.find((c) => c.id === id);
+      if (!it) return jsonResponse({ detail: 'Not found' }, 404);
+      state.vaultCaptcha.forEach((c) => { c.is_default = c.id === id; });
+      it.enabled = true;
+      return jsonResponse({ ok: true, item: stripVaultSecret(it), summary: computeVaultSummary() });
+    }
+    const mVaultCapChk = path.match(/^\/api\/vault\/captcha\/([^/]+)\/check$/);
+    if (method === 'POST' && mVaultCapChk) {
+      const id = decodeURIComponent(mVaultCapChk[1]);
+      const it = state.vaultCaptcha.find((c) => c.id === id);
+      if (!it) return jsonResponse({ detail: 'Not found' }, 404);
+      it.last_checked_at = Math.floor(Date.now() / 1000);
+      it.last_error = '';
+      if (it.balance === null || it.balance === undefined) {
+        it.balance = it.provider === 'yescaptcha' ? 12000 : 8.5;
+      }
+      return jsonResponse({ ok: true, balance: it.balance, currency: it.currency, latency_ms: 118.4, error: '', entry: stripVaultSecret(it), summary: computeVaultSummary() });
+    }
+    const mVaultCapRev = path.match(/^\/api\/vault\/captcha\/([^/]+)\/reveal$/);
+    if (method === 'POST' && mVaultCapRev) {
+      if (body.confirm !== true) return jsonResponse({ detail: 'confirm=true required' }, 400);
+      const id = decodeURIComponent(mVaultCapRev[1]);
+      const it = state.vaultCaptcha.find((c) => c.id === id);
+      if (!it) return jsonResponse({ detail: 'Not found' }, 404);
+      return jsonResponse({ ok: true, api_key: it._secret || '' });
+    }
+    const mVaultCapDel = path.match(/^\/api\/vault\/captcha\/([^/]+)$/);
+    if (method === 'DELETE' && mVaultCapDel) {
+      const id = decodeURIComponent(mVaultCapDel[1]);
+      const idx = state.vaultCaptcha.findIndex((c) => c.id === id);
+      if (idx < 0) return jsonResponse({ detail: 'Not found' }, 404);
+      state.vaultCaptcha.splice(idx, 1);
+      if (state.vaultCaptcha.length && !state.vaultCaptcha.some((c) => c.is_default)) {
+        const firstEnabled = state.vaultCaptcha.find((c) => c.enabled);
+        if (firstEnabled) firstEnabled.is_default = true;
+      }
+      return jsonResponse({ ok: true, deleted: true, summary: computeVaultSummary() });
+    }
+
+    if (method === 'GET' && path === '/api/vault/services') {
+      const cat = String(searchParams.get('category') || 'all').toLowerCase();
+      const q = String(searchParams.get('query') || '').trim().toLowerCase();
+      const list = state.vaultServices
+        .filter((s) => (cat === 'all' || s.category === cat) && (!q || s.name.toLowerCase().includes(q) || s.slug.toLowerCase().includes(q) || s.base_url.toLowerCase().includes(q) || s.note.toLowerCase().includes(q) || s.tags.some((t) => t.toLowerCase().includes(q))))
+        .map(stripVaultSecret);
+      return jsonResponse({
+        items: list,
+        presets: vaultServicePresets,
+        summary: computeVaultSummary(),
+      });
+    }
+    if (method === 'POST' && path === '/api/vault/services') {
+      const now = Math.floor(Date.now() / 1000);
+      const existing = body.id ? state.vaultServices.find((s) => s.id === body.id) : null;
+      const name = String(body.name || '').trim();
+      if (!name) return jsonResponse({ detail: '接口名称不能为空' }, 400);
+      const rawSlug = String(body.slug || (existing ? existing.slug : name)).toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+      const slug = ensureUniqueSlug(state.vaultServices, rawSlug, existing ? existing.id : '');
+      const sec = String(body.secret || '').trim();
+      const extraHdrs = body.extra_headers && typeof body.extra_headers === 'object' ? { ...body.extra_headers } : (existing ? { ...(existing.extra_headers || {}) } : {});
+      if (existing) {
+        existing.name = name;
+        existing.slug = slug;
+        existing.vault_ref = `{{vault:${slug}}}`;
+        existing.category = String(body.category || 'other');
+        existing.base_url = String(body.base_url || '').trim();
+        existing.auth_type = String(body.auth_type || 'bearer');
+        existing.auth_param = String(body.auth_param || 'Authorization');
+        existing.extra_headers = extraHdrs;
+        if (sec && sec !== '***' && sec !== existing.secret_hint) {
+          existing._secret = sec;
+          existing.secret_hint = maskDemoSecret(sec);
+          existing.has_secret = true;
+        }
+        existing.tags = parseDemoTags(body.tags);
+        existing.site_scope = String(body.site_scope || '*').trim() || '*';
+        existing.enabled = body.enabled !== false;
+        existing.note = String(body.note || '');
+        existing.updated_at = now;
+        return jsonResponse({ ok: true, item: stripVaultSecret(existing), summary: computeVaultSummary() });
+      }
+      const created = {
+        id: `svc_demo_${++state.vaultSeq}`,
+        slug,
+        vault_ref: `{{vault:${slug}}}`,
+        name,
+        category: String(body.category || 'crawler'),
+        base_url: String(body.base_url || '').trim(),
+        auth_type: String(body.auth_type || 'bearer'),
+        auth_param: String(body.auth_param || 'Authorization'),
+        has_secret: Boolean(sec),
+        secret_hint: maskDemoSecret(sec),
+        _secret: sec,
+        extra_headers: extraHdrs,
+        tags: parseDemoTags(body.tags),
+        site_scope: String(body.site_scope || '*').trim() || '*',
+        enabled: body.enabled !== false,
+        note: String(body.note || ''),
+        use_count: 0,
+        last_used_at: 0,
+        created_at: now,
+        updated_at: now,
+      };
+      state.vaultServices.unshift(created);
+      return jsonResponse({ ok: true, item: stripVaultSecret(created), summary: computeVaultSummary() });
+    }
+    const mVaultSvcTest = path.match(/^\/api\/vault\/services\/([^/]+)\/test$/);
+    if (method === 'POST' && mVaultSvcTest) {
+      const id = decodeURIComponent(mVaultSvcTest[1]);
+      const it = state.vaultServices.find((s) => s.id === id);
+      if (!it) return jsonResponse({ detail: 'Not found' }, 404);
+      return jsonResponse({ ok: true, auth_failed: false, status_code: 200, latency_ms: 94.2, error: '', preview: '{"ok": true}' });
+    }
+    const mVaultSvcRev = path.match(/^\/api\/vault\/services\/([^/]+)\/reveal$/);
+    if (method === 'POST' && mVaultSvcRev) {
+      if (body.confirm !== true) return jsonResponse({ detail: 'confirm=true required' }, 400);
+      const id = decodeURIComponent(mVaultSvcRev[1]);
+      const it = state.vaultServices.find((s) => s.id === id);
+      if (!it) return jsonResponse({ detail: 'Not found' }, 404);
+      return jsonResponse({ ok: true, secret: it._secret || '' });
+    }
+    const mVaultSvcDel = path.match(/^\/api\/vault\/services\/([^/]+)$/);
+    if (method === 'DELETE' && mVaultSvcDel) {
+      const id = decodeURIComponent(mVaultSvcDel[1]);
+      const idx = state.vaultServices.findIndex((s) => s.id === id);
+      if (idx < 0) return jsonResponse({ detail: 'Not found' }, 404);
+      state.vaultServices.splice(idx, 1);
+      return jsonResponse({ ok: true, deleted: true, summary: computeVaultSummary() });
+    }
+
+    if (method === 'GET' && path === '/api/vault/links') {
+      const cat = String(searchParams.get('category') || 'all').toLowerCase();
+      const st = String(searchParams.get('status') || 'all').toLowerCase();
+      const q = String(searchParams.get('query') || '').trim().toLowerCase();
+      const lim = Math.max(1, Math.min(2000, parseInt(searchParams.get('limit') || '500', 10) || 500));
+      const list = state.vaultLinks
+        .filter((l) => (cat === 'all' || l.category === cat) && (st === 'all' || l.status === st) && (!q || l.value.toLowerCase().includes(q) || l.label.toLowerCase().includes(q) || l.note.toLowerCase().includes(q) || l.tags.some((t) => t.toLowerCase().includes(q))))
+        .slice(0, lim);
+      return jsonResponse({ items: list, summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/links') {
+      const now = Math.floor(Date.now() / 1000);
+      const val = String(body.value || '').trim();
+      if (!val) return jsonResponse({ detail: '链接内容不能为空' }, 400);
+      const cat = !body.category || body.category === 'auto' ? inferDemoLinkCat(val) : String(body.category);
+      const existing = body.id ? state.vaultLinks.find((l) => l.id === body.id) : null;
+      if (existing) {
+        existing.category = cat;
+        existing.value = val;
+        existing.label = String(body.label || '');
+        existing.tags = parseDemoTags(body.tags);
+        existing.site_scope = String(body.site_scope || '*').trim() || '*';
+        existing.status = body.status === 'disabled' ? 'disabled' : 'active';
+        existing.note = String(body.note || '');
+        existing.updated_at = now;
+        return jsonResponse({ ok: true, item: existing, summary: computeVaultSummary() });
+      }
+      const created = {
+        id: `lnk_demo_${++state.vaultSeq}`,
+        category: cat,
+        value: val,
+        label: String(body.label || ''),
+        tags: parseDemoTags(body.tags),
+        site_scope: String(body.site_scope || '*').trim() || '*',
+        status: body.status === 'disabled' ? 'disabled' : 'active',
+        use_count: 0,
+        last_used_at: 0,
+        last_used_site: '',
+        used_sites: [],
+        note: String(body.note || ''),
+        created_at: now,
+        updated_at: now,
+      };
+      state.vaultLinks.unshift(created);
+      return jsonResponse({ ok: true, item: created, summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/links/batch') {
+      const now = Math.floor(Date.now() / 1000);
+      const lines = String(body.text || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+      if (!lines.length) return jsonResponse({ detail: '导入内容为空，请每行粘贴一条链接或邀请码' }, 400);
+      let added = 0;
+      let skipped = 0;
+      const byCategory = {};
+      const tags = parseDemoTags(body.tags);
+      const scope = String(body.site_scope || '*').trim() || '*';
+      for (const ln of lines) {
+        let val = ln;
+        let label = '';
+        if (ln.includes('----')) [val, label] = ln.split('----', 2).map((s) => s.trim());
+        else if (ln.includes('|')) [val, label] = ln.split('|', 2).map((s) => s.trim());
+        const cat = !body.category || body.category === 'auto' ? inferDemoLinkCat(val) : String(body.category);
+        if (!val || state.vaultLinks.some((x) => x.category === cat && x.value === val)) {
+          skipped += 1;
+          continue;
+        }
+        state.vaultLinks.unshift({
+          id: `lnk_demo_${++state.vaultSeq}`,
+          category: cat,
+          value: val,
+          label,
+          tags,
+          site_scope: scope,
+          status: 'active',
+          use_count: 0,
+          last_used_at: 0,
+          last_used_site: '',
+          used_sites: [],
+          note: '',
+          created_at: now,
+          updated_at: now,
+        });
+        added += 1;
+        byCategory[cat] = (byCategory[cat] || 0) + 1;
+      }
+      return jsonResponse({ ok: true, added, skipped, total: state.vaultLinks.length, by_category: byCategory, summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/links/pick') {
+      const cat = String(body.category || 'github').toLowerCase();
+      const wantTag = String(body.tag || '').trim().toLowerCase();
+      const normSite = String(body.site || '').trim().toLowerCase();
+      const avoidSameSite = body.avoid_same_site !== false;
+      const markUsed = body.mark_used !== false;
+      const mode = String(body.mode || 'least_used').toLowerCase();
+      const pool = state.vaultLinks.filter((l) => {
+        if (l.status !== 'active') return false;
+        if (cat && cat !== 'all' && l.category !== cat) return false;
+        if (wantTag && !l.tags.some((t) => t.toLowerCase() === wantTag)) return false;
+        return true;
+      });
+      if (!pool.length) return jsonResponse({ ok: false, item: null, error: '当前分类暂无可用链接', summary: computeVaultSummary() });
+      const fresh = avoidSameSite && normSite ? pool.filter((l) => !l.used_sites.some((u) => u.toLowerCase() === normSite)) : pool;
+      const reusedOnSameSite = Boolean(normSite && fresh.length === 0);
+      const bucket = (fresh.length ? fresh : pool).slice();
+      let chosen;
+      if (mode === 'random') chosen = bucket[Math.floor(Math.random() * bucket.length)];
+      else if (mode === 'next') { bucket.sort((a, b) => (a.last_used_at - b.last_used_at) || (a.use_count - b.use_count)); chosen = bucket[0]; }
+      else { bucket.sort((a, b) => (a.use_count - b.use_count) || (a.last_used_at - b.last_used_at)); chosen = bucket[0]; }
+      if (markUsed) {
+        chosen.use_count += 1;
+        chosen.last_used_at = Math.floor(Date.now() / 1000);
+        if (normSite) {
+          chosen.last_used_site = normSite;
+          if (!chosen.used_sites.some((u) => u.toLowerCase() === normSite)) chosen.used_sites.push(normSite);
+        }
+      }
+      const remainingFresh = Math.max(0, fresh.length - (markUsed && !reusedOnSameSite && normSite ? 1 : 0));
+      return jsonResponse({ ok: true, item: chosen, value: chosen.value, reused_on_same_site: reusedOnSameSite, remaining_fresh_for_site: remainingFresh, pool_total: pool.length, summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/links/reset-usage') {
+      const entryId = String(body.entry_id || '').trim();
+      const cat = String(body.category || '').trim().toLowerCase();
+      let reset = 0;
+      state.vaultLinks.forEach((l) => {
+        const match = entryId ? l.id === entryId : (!cat || cat === 'all' || l.category === cat);
+        if (match) {
+          l.use_count = 0;
+          l.last_used_at = 0;
+          l.last_used_site = '';
+          l.used_sites = [];
+          reset += 1;
+        }
+      });
+      return jsonResponse({ ok: true, reset, summary: computeVaultSummary() });
+    }
+    const mVaultLnkDel = path.match(/^\/api\/vault\/links\/([^/]+)$/);
+    if (method === 'DELETE' && mVaultLnkDel) {
+      const id = decodeURIComponent(mVaultLnkDel[1]);
+      const idx = state.vaultLinks.findIndex((l) => l.id === id);
+      if (idx < 0) return jsonResponse({ detail: 'Not found' }, 404);
+      state.vaultLinks.splice(idx, 1);
+      return jsonResponse({ ok: true, deleted: true, summary: computeVaultSummary() });
+    }
+
+    if (method === 'GET' && path === '/api/vault/items') {
+      const kind = String(searchParams.get('kind') || 'all').toLowerCase();
+      const q = String(searchParams.get('query') || '').trim().toLowerCase();
+      const list = state.vaultItems
+        .filter((i) => (kind === 'all' || i.kind === kind) && (!q || i.title.toLowerCase().includes(q) || i.slug.toLowerCase().includes(q) || i.content.toLowerCase().includes(q) || i.account_or_key.toLowerCase().includes(q) || i.note.toLowerCase().includes(q) || i.tags.some((t) => t.toLowerCase().includes(q))))
+        .map(stripVaultSecret);
+      return jsonResponse({ items: list, summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/items') {
+      const now = Math.floor(Date.now() / 1000);
+      const title = String(body.title || '').trim();
+      if (!title) return jsonResponse({ detail: '资料标题不能为空' }, 400);
+      const kind = String(body.kind || 'text');
+      const content = kind === 'text' || kind === 'kv' ? String(body.content || '').trim() : '';
+      if ((kind === 'text' || kind === 'kv') && !content) return jsonResponse({ detail: '文本/字段资料内容不能为空' }, 400);
+      const existing = body.id ? state.vaultItems.find((i) => i.id === body.id) : null;
+      const rawSlug = String(body.slug || (existing ? existing.slug : title)).toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+      const slug = ensureUniqueSlug(state.vaultItems, rawSlug, existing ? existing.id : '');
+      let sec = String(body.secret || '').trim();
+      if (kind === 'totp' && sec.toLowerCase().startsWith('otpauth://')) {
+        try { sec = new URL(sec).searchParams.get('secret') || sec; } catch {}
+      }
+      if (existing) {
+        const sameKind = existing.kind === kind;
+        existing.kind = kind;
+        existing.title = title;
+        existing.slug = slug;
+        existing.account_or_key = String(body.account_or_key || '');
+        existing.content = content;
+        if (kind === 'account' || kind === 'totp') {
+          const isFresh = Boolean(sec && sec !== '***' && sec !== existing.secret_hint);
+          if (isFresh) {
+            if (kind === 'totp' && computeTotp(sec).error) return jsonResponse({ detail: '2FA 密钥不是合法的 Base32 编码' }, 400);
+            existing._secret = sec;
+            existing.secret_hint = maskDemoSecret(sec);
+            existing.has_secret = true;
+          } else if (!sameKind) {
+            existing._secret = '';
+            existing.secret_hint = '';
+            existing.has_secret = false;
+          }
+          if (kind === 'totp' && !existing._secret) return jsonResponse({ detail: '2FA 条目必须填写 Base32 密钥' }, 400);
+        } else {
+          existing._secret = '';
+          existing.secret_hint = '';
+          existing.has_secret = false;
+        }
+        existing.allow_agent_read = kind === 'account' ? Boolean(body.allow_agent_read) : (kind === 'text' || kind === 'kv');
+        existing.tags = parseDemoTags(body.tags);
+        existing.site_scope = String(body.site_scope || '*').trim() || '*';
+        existing.enabled = body.enabled !== false;
+        existing.note = String(body.note || '');
+        existing.updated_at = now;
+        return jsonResponse({ ok: true, item: stripVaultSecret(existing), summary: computeVaultSummary() });
+      }
+      if (kind === 'totp') {
+        if (!sec || computeTotp(sec).error) return jsonResponse({ detail: '2FA 条目必须填写合法的 Base32 密钥' }, 400);
+      }
+      if (kind === 'account' && !String(body.account_or_key || '').trim() && !sec) {
+        return jsonResponse({ detail: '可复用账号/凭据至少需填写账号标识或密钥' }, 400);
+      }
+      const created = {
+        id: `itm_demo_${++state.vaultSeq}`,
+        slug,
+        kind,
+        title,
+        account_or_key: String(body.account_or_key || ''),
+        content,
+        has_secret: Boolean(sec && (kind === 'account' || kind === 'totp')),
+        secret_hint: kind === 'account' || kind === 'totp' ? maskDemoSecret(sec) : '',
+        _secret: kind === 'account' || kind === 'totp' ? sec : '',
+        allow_agent_read: kind === 'account' ? Boolean(body.allow_agent_read) : (kind === 'text' || kind === 'kv'),
+        tags: parseDemoTags(body.tags),
+        site_scope: String(body.site_scope || '*').trim() || '*',
+        enabled: body.enabled !== false,
+        note: String(body.note || ''),
+        use_count: 0,
+        last_used_at: 0,
+        created_at: now,
+        updated_at: now,
+      };
+      state.vaultItems.unshift(created);
+      return jsonResponse({ ok: true, item: stripVaultSecret(created), summary: computeVaultSummary() });
+    }
+    const mVaultItmTotp = path.match(/^\/api\/vault\/items\/([^/]+)\/totp$/);
+    if (method === 'POST' && mVaultItmTotp) {
+      const id = decodeURIComponent(mVaultItmTotp[1]);
+      const it = state.vaultItems.find((i) => i.id === id || i.slug === id);
+      if (!it || it.kind !== 'totp') return jsonResponse({ detail: 'Not found' }, 404);
+      if (!it.enabled) return jsonResponse({ detail: `2FA 条目 ${it.slug} 当前已停用` }, 400);
+      const calc = computeTotp(it._secret);
+      if (calc.error) return jsonResponse({ detail: calc.error }, 400);
+      it.use_count = (it.use_count || 0) + 1;
+      it.last_used_at = Math.floor(Date.now() / 1000);
+      return jsonResponse({ ok: true, id: it.id, slug: it.slug, title: it.title, account: it.account_or_key || '', code: calc.code, digits: 6, period: calc.period, remaining: calc.remaining });
+    }
+    const mVaultItmRev = path.match(/^\/api\/vault\/items\/([^/]+)\/reveal$/);
+    if (method === 'POST' && mVaultItmRev) {
+      if (body.confirm !== true) return jsonResponse({ detail: 'confirm=true required' }, 400);
+      const id = decodeURIComponent(mVaultItmRev[1]);
+      const it = state.vaultItems.find((i) => i.id === id);
+      if (!it) return jsonResponse({ detail: 'Not found' }, 404);
+      return jsonResponse({ ok: true, secret: it._secret || '' });
+    }
+    const mVaultItmDel = path.match(/^\/api\/vault\/items\/([^/]+)$/);
+    if (method === 'DELETE' && mVaultItmDel) {
+      const id = decodeURIComponent(mVaultItmDel[1]);
+      const idx = state.vaultItems.findIndex((i) => i.id === id);
+      if (idx < 0) return jsonResponse({ detail: 'Not found' }, 404);
+      state.vaultItems.splice(idx, 1);
+      return jsonResponse({ ok: true, deleted: true, summary: computeVaultSummary() });
     }
 
     return jsonResponse({ ok: false, error: `Demo route not found: ${method} ${path}` }, 404);
