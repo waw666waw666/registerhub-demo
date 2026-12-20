@@ -1103,6 +1103,11 @@
         has_secret: true,
         secret_hint: 'fc-d****3e10',
         _secret: 'fc-demo-crawler-token-77883e10',
+        _keys: [
+          { id: 'sky_demo_fc1', service_id: 'svc_demo_fc', key_hint: 'fc-d****3e10', _secret: 'fc-demo-crawler-token-77883e10', label: '主号 Key #1', status: 'active', cooldown_until: 0, use_count: 9, fail_count: 0, last_used_at: Math.floor(Date.now() / 1000) - 1200, last_error: '', created_at: Math.floor(Date.now() / 1000) - 86400 * 5, updated_at: Math.floor(Date.now() / 1000) - 1200 },
+          { id: 'sky_demo_fc2', service_id: 'svc_demo_fc', key_hint: 'fc-d****9a22', _secret: 'fc-demo-crawler-token-44559a22', label: '并发备号 #2', status: 'active', cooldown_until: 0, use_count: 5, fail_count: 0, last_used_at: Math.floor(Date.now() / 1000) - 2400, last_error: '', created_at: Math.floor(Date.now() / 1000) - 86400 * 3, updated_at: Math.floor(Date.now() / 1000) - 2400 },
+          { id: 'sky_demo_fc3', service_id: 'svc_demo_fc', key_hint: 'fc-d****6c01', _secret: 'fc-demo-crawler-token-11226c01', label: '高频号 #3', status: 'cooldown', cooldown_until: Math.floor(Date.now() / 1000) + 90, use_count: 18, fail_count: 1, last_used_at: Math.floor(Date.now() / 1000) - 30, last_error: 'HTTP 429 触发限流冷却 120s', created_at: Math.floor(Date.now() / 1000) - 86400 * 2, updated_at: Math.floor(Date.now() / 1000) - 30 },
+        ],
         extra_headers: {},
         tags: ['crawler', 'markdown'],
         site_scope: '*',
@@ -1125,6 +1130,10 @@
         has_secret: true,
         secret_hint: 'tvly****a41b',
         _secret: 'tvly-demo-search-key-6620a41b',
+        _keys: [
+          { id: 'sky_demo_tv1', service_id: 'svc_demo_tv', key_hint: 'tvly****a41b', _secret: 'tvly-demo-search-key-6620a41b', label: '搜索主 Key', status: 'active', cooldown_until: 0, use_count: 6, fail_count: 0, last_used_at: Math.floor(Date.now() / 1000) - 2400, last_error: '', created_at: Math.floor(Date.now() / 1000) - 86400 * 4, updated_at: Math.floor(Date.now() / 1000) - 2400 },
+          { id: 'sky_demo_tv2', service_id: 'svc_demo_tv', key_hint: 'tvly****8f09', _secret: 'tvly-demo-search-key-33108f09', label: '搜索备用 Key', status: 'active', cooldown_until: 0, use_count: 2, fail_count: 0, last_used_at: Math.floor(Date.now() / 1000) - 4800, last_error: '', created_at: Math.floor(Date.now() / 1000) - 86400 * 2, updated_at: Math.floor(Date.now() / 1000) - 4800 },
+        ],
         extra_headers: {},
         tags: ['search', 'docs'],
         site_scope: '*',
@@ -1147,6 +1156,9 @@
         has_secret: true,
         secret_hint: 'ghp_****91de',
         _secret: 'ghp_demo_token_550191de',
+        _keys: [
+          { id: 'sky_demo_gh1', service_id: 'svc_demo_gh', key_hint: 'ghp_****91de', _secret: 'ghp_demo_token_550191de', label: '开发 PAT', status: 'active', cooldown_until: 0, use_count: 5, fail_count: 0, last_used_at: Math.floor(Date.now() / 1000) - 5400, last_error: '', created_at: Math.floor(Date.now() / 1000) - 86400 * 6, updated_at: Math.floor(Date.now() / 1000) - 5400 },
+        ],
         extra_headers: {},
         tags: ['github', 'dev'],
         site_scope: '*',
@@ -5451,12 +5463,73 @@
       { id: 'cloudflare_api', name: 'Cloudflare API Token', slug: 'cloudflare_api', category: 'dev', base_url: 'https://api.cloudflare.com/client/v4', auth_type: 'bearer', auth_param: 'Authorization', note: 'Cloudflare DNS / Email Routing API' },
     ];
     const stripVaultSecret = (obj) => {
-      const { _secret, ...pub } = obj;
+      const { _secret, _keys, ...pub } = obj;
+      if (Array.isArray(_keys)) {
+        const now = Math.floor(Date.now() / 1000);
+        let active = 0;
+        let cooldown = 0;
+        let exhausted = 0;
+        _keys.forEach((k) => {
+          const eff = k.status === 'cooldown' && (k.cooldown_until || 0) <= now ? 'active' : k.status;
+          if (eff === 'active') active += 1;
+          else if (eff === 'cooldown') cooldown += 1;
+          else if (eff === 'exhausted' || eff === 'dead') exhausted += 1;
+        });
+        return {
+          ...pub,
+          has_secret: _keys.length > 0 || Boolean(_secret),
+          key_count: _keys.length,
+          active_key_count: active,
+          cooldown_key_count: cooldown,
+          exhausted_key_count: exhausted,
+        };
+      }
       return pub;
     };
+    const stripServiceKey = (k) => {
+      const now = Math.floor(Date.now() / 1000);
+      const eff = k.status === 'cooldown' && (k.cooldown_until || 0) <= now ? 'active' : k.status;
+      const { _secret, cooldown_until, ...pub } = k;
+      return {
+        ...pub,
+        status: eff,
+        cooldown_remaining: eff === 'cooldown' ? Math.max(0, (cooldown_until || 0) - now) : 0,
+      };
+    };
+    const parseDemoKeyLines = (rawText) => {
+      const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+      const pairs = [];
+      let invalid = 0;
+      for (const ln of lines) {
+        let key = ln;
+        let label = '';
+        if (ln.includes('----')) [key, label] = ln.split('----', 2).map((s) => s.trim());
+        else if (ln.includes('|')) [key, label] = ln.split('|', 2).map((s) => s.trim());
+        if (!key || key.length > 4096) { invalid += 1; continue; }
+        pairs.push([key, label.slice(0, 80)]);
+      }
+      return { pairs, invalid };
+    };
+    const syncDemoServicePrimary = (svc) => {
+      const list = Array.isArray(svc._keys) ? svc._keys : [];
+      const first = list.find((k) => k.status === 'active') || list.find((k) => k.status !== 'disabled') || null;
+      svc._secret = first ? first._secret : '';
+      svc.secret_hint = first ? first.key_hint : '';
+      svc.has_secret = list.length > 0;
+    };
     const computeVaultSummary = () => {
+      const now = Math.floor(Date.now() / 1000);
       const sbc = { crawler: 0, search: 0, dev: 0, sms: 0, other: 0 };
-      state.vaultServices.forEach((s) => { sbc[s.category] = (sbc[s.category] || 0) + 1; });
+      let svcKeysTotal = 0;
+      let svcKeysActive = 0;
+      state.vaultServices.forEach((s) => {
+        sbc[s.category] = (sbc[s.category] || 0) + 1;
+        const ks = Array.isArray(s._keys) ? s._keys : [];
+        svcKeysTotal += ks.length;
+        ks.forEach((k) => {
+          if (k.status === 'active' || (k.status === 'cooldown' && (k.cooldown_until || 0) <= now)) svcKeysActive += 1;
+        });
+      });
       const lbc = { github: 0, website: 0, social: 0, invite: 0, other: 0 };
       state.vaultLinks.forEach((l) => { lbc[l.category] = (lbc[l.category] || 0) + 1; });
       const ibk = { text: 0, kv: 0, account: 0, totp: 0 };
@@ -5468,6 +5541,8 @@
         captcha_default_provider: defCap ? defCap.provider : '',
         services_total: state.vaultServices.length,
         services_enabled: state.vaultServices.filter((s) => s.enabled).length,
+        service_keys_total: svcKeysTotal,
+        service_keys_active: svcKeysActive,
         services_by_category: sbc,
         links_total: state.vaultLinks.length,
         links_active: state.vaultLinks.filter((l) => l.status === 'active').length,
@@ -5571,6 +5646,92 @@
       state.vaultCaptcha.unshift(created);
       return jsonResponse({ ok: true, item: stripVaultSecret(created), summary: computeVaultSummary() });
     }
+    if (method === 'POST' && path === '/api/vault/captcha/batch') {
+      const now = Math.floor(Date.now() / 1000);
+      const prov = String(body.provider || 'yescaptcha').toLowerCase();
+      const preset = vaultCaptchaPresets.find((p) => p.provider === prov);
+      if (!preset) return jsonResponse({ detail: `不支持的验证服务类型: ${prov}` }, 400);
+      const { pairs, invalid } = parseDemoKeyLines(body.text);
+      if (!pairs.length && invalid === 0) return jsonResponse({ detail: '导入内容为空，请每行粘贴一把 API Key' }, 400);
+      const prefix = String(body.name_prefix || preset.label).trim() || preset.label;
+      let added = 0;
+      let skipped = 0;
+      let hasDef = state.vaultCaptcha.some((c) => c.is_default);
+      let seq = state.vaultCaptcha.filter((c) => c.provider === prov).length;
+      for (const [rawKey, lbl] of pairs) {
+        if (state.vaultCaptcha.some((c) => c.provider === prov && c._secret === rawKey)) {
+          skipped += 1;
+          continue;
+        }
+        seq += 1;
+        const isDef = !hasDef && body.enabled !== false;
+        if (isDef) hasDef = true;
+        state.vaultCaptcha.unshift({
+          id: `cap_demo_${++state.vaultSeq}`,
+          provider: prov,
+          name: lbl || `${prefix} #${seq}`,
+          api_base: String(body.api_base || preset.default_base).trim(),
+          has_key: true,
+          api_key_hint: maskDemoSecret(rawKey),
+          _secret: rawKey,
+          enabled: body.enabled !== false,
+          is_default: isDef,
+          balance: null,
+          currency: preset.currency || '',
+          last_checked_at: 0,
+          last_error: '',
+          note: lbl || '',
+          created_at: now,
+          updated_at: now,
+        });
+        added += 1;
+      }
+      return jsonResponse({ ok: true, added, skipped, invalid, total: state.vaultCaptcha.length, summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/captcha/batch-check') {
+      const now = Math.floor(Date.now() / 1000);
+      const ids = Array.isArray(body.ids) && body.ids.length ? new Set(body.ids.map(String)) : null;
+      const targets = state.vaultCaptcha.filter((c) => (ids ? ids.has(c.id) : c.enabled));
+      const results = targets.map((it) => {
+        it.last_checked_at = now;
+        it.last_error = '';
+        if (it.balance === null || it.balance === undefined) {
+          it.balance = it.provider === 'yescaptcha' ? 12000 : 8.5;
+        }
+        return { id: it.id, ok: true, balance: it.balance, currency: it.currency, latency_ms: 95.4, error: '' };
+      });
+      return jsonResponse({ ok: true, checked: results.length, succeeded: results.length, failed: 0, results, summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/captcha/batch-action') {
+      const act = String(body.action || '').toLowerCase();
+      const idSet = new Set(Array.isArray(body.ids) ? body.ids.map(String) : []);
+      let affected = 0;
+      if (act === 'prune_zero') {
+        const before = state.vaultCaptcha.length;
+        state.vaultCaptcha = state.vaultCaptcha.filter((c) => {
+          const hitScope = idSet.size === 0 || idSet.has(c.id);
+          const isZeroOrErr = (c.balance !== null && c.balance !== undefined && c.balance <= 0) || Boolean(c.last_error);
+          return !(hitScope && isZeroOrErr);
+        });
+        affected = before - state.vaultCaptcha.length;
+      } else if (act === 'enable' || act === 'disable') {
+        state.vaultCaptcha.forEach((c) => {
+          if (idSet.has(c.id)) { c.enabled = act === 'enable'; affected += 1; }
+        });
+      } else if (act === 'delete') {
+        const before = state.vaultCaptcha.length;
+        state.vaultCaptcha = state.vaultCaptcha.filter((c) => !idSet.has(c.id));
+        affected = before - state.vaultCaptcha.length;
+      } else {
+        return jsonResponse({ detail: `不支持的批量操作: ${act}` }, 400);
+      }
+      if (!state.vaultCaptcha.some((c) => c.is_default && c.enabled)) {
+        state.vaultCaptcha.forEach((c) => { c.is_default = false; });
+        const first = state.vaultCaptcha.find((c) => c.enabled);
+        if (first) first.is_default = true;
+      }
+      return jsonResponse({ ok: true, affected, action: act, summary: computeVaultSummary() });
+    }
     const mVaultCapDef = path.match(/^\/api\/vault\/captcha\/([^/]+)\/default$/);
     if (method === 'POST' && mVaultCapDef) {
       const id = decodeURIComponent(mVaultCapDef[1]);
@@ -5632,7 +5793,15 @@
       if (!name) return jsonResponse({ detail: '接口名称不能为空' }, 400);
       const rawSlug = String(body.slug || (existing ? existing.slug : name)).toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
       const slug = ensureUniqueSlug(state.vaultServices, rawSlug, existing ? existing.id : '');
-      const sec = String(body.secret || '').trim();
+      const rawBatch = String(body.secrets_text || '').trim();
+      const rawSec = String(body.secret || '').trim();
+      let newKeyPairs = [];
+      if (rawBatch) newKeyPairs = parseDemoKeyLines(rawBatch).pairs;
+      else if (rawSec.includes('\n') || rawSec.includes('\r')) newKeyPairs = parseDemoKeyLines(rawSec).pairs;
+      else if (rawSec && rawSec !== '***' && (!existing || rawSec !== existing.secret_hint)) newKeyPairs = [[rawSec, '']];
+      const aType = String(body.auth_type || 'bearer').toLowerCase();
+      const rawParam = String(body.auth_param || '').trim();
+      const effParam = rawParam || (aType === 'bearer' || aType === 'basic' ? 'Authorization' : aType === 'header' ? 'x-api-key' : aType === 'query' ? 'api_key' : '');
       const extraHdrs = body.extra_headers && typeof body.extra_headers === 'object' ? { ...body.extra_headers } : (existing ? { ...(existing.extra_headers || {}) } : {});
       if (existing) {
         existing.name = name;
@@ -5640,14 +5809,30 @@
         existing.vault_ref = `{{vault:${slug}}}`;
         existing.category = String(body.category || 'other');
         existing.base_url = String(body.base_url || '').trim();
-        existing.auth_type = String(body.auth_type || 'bearer');
-        existing.auth_param = String(body.auth_param || 'Authorization');
+        existing.auth_type = aType;
+        existing.auth_param = effParam;
         existing.extra_headers = extraHdrs;
-        if (sec && sec !== '***' && sec !== existing.secret_hint) {
-          existing._secret = sec;
-          existing.secret_hint = maskDemoSecret(sec);
-          existing.has_secret = true;
+        if (!Array.isArray(existing._keys)) existing._keys = [];
+        for (const [kp, kl] of newKeyPairs) {
+          if (!existing._keys.some((k) => k._secret === kp)) {
+            existing._keys.push({
+              id: `sky_demo_${++state.vaultSeq}`,
+              service_id: existing.id,
+              key_hint: maskDemoSecret(kp),
+              _secret: kp,
+              label: kl,
+              status: 'active',
+              cooldown_until: 0,
+              use_count: 0,
+              fail_count: 0,
+              last_used_at: 0,
+              last_error: '',
+              created_at: now,
+              updated_at: now,
+            });
+          }
         }
+        if (newKeyPairs.length) syncDemoServicePrimary(existing);
         existing.tags = parseDemoTags(body.tags);
         existing.site_scope = String(body.site_scope || '*').trim() || '*';
         existing.enabled = body.enabled !== false;
@@ -5655,18 +5840,41 @@
         existing.updated_at = now;
         return jsonResponse({ ok: true, item: stripVaultSecret(existing), summary: computeVaultSummary() });
       }
+      const newId = `svc_demo_${++state.vaultSeq}`;
+      const seededKeys = [];
+      for (const [kp, kl] of newKeyPairs) {
+        if (!seededKeys.some((k) => k._secret === kp)) {
+          seededKeys.push({
+            id: `sky_demo_${++state.vaultSeq}`,
+            service_id: newId,
+            key_hint: maskDemoSecret(kp),
+            _secret: kp,
+            label: kl,
+            status: 'active',
+            cooldown_until: 0,
+            use_count: 0,
+            fail_count: 0,
+            last_used_at: 0,
+            last_error: '',
+            created_at: now,
+            updated_at: now,
+          });
+        }
+      }
+      const firstKey = seededKeys[0] ? seededKeys[0]._secret : '';
       const created = {
-        id: `svc_demo_${++state.vaultSeq}`,
+        id: newId,
         slug,
         vault_ref: `{{vault:${slug}}}`,
         name,
         category: String(body.category || 'crawler'),
         base_url: String(body.base_url || '').trim(),
-        auth_type: String(body.auth_type || 'bearer'),
-        auth_param: String(body.auth_param || 'Authorization'),
-        has_secret: Boolean(sec),
-        secret_hint: maskDemoSecret(sec),
-        _secret: sec,
+        auth_type: aType,
+        auth_param: effParam,
+        has_secret: Boolean(firstKey),
+        secret_hint: maskDemoSecret(firstKey),
+        _secret: firstKey,
+        _keys: seededKeys,
         extra_headers: extraHdrs,
         tags: parseDemoTags(body.tags),
         site_scope: String(body.site_scope || '*').trim() || '*',
@@ -5679,6 +5887,123 @@
       };
       state.vaultServices.unshift(created);
       return jsonResponse({ ok: true, item: stripVaultSecret(created), summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/services/batch-action') {
+      const act = String(body.action || '').toLowerCase();
+      const idSet = new Set(Array.isArray(body.ids) ? body.ids.map(String) : []);
+      let affected = 0;
+      if (act === 'enable' || act === 'disable') {
+        state.vaultServices.forEach((s) => { if (idSet.has(s.id)) { s.enabled = act === 'enable'; affected += 1; } });
+      } else if (act === 'delete') {
+        const before = state.vaultServices.length;
+        state.vaultServices = state.vaultServices.filter((s) => !idSet.has(s.id));
+        affected = before - state.vaultServices.length;
+      } else {
+        return jsonResponse({ detail: `不支持的批量操作: ${act}` }, 400);
+      }
+      return jsonResponse({ ok: true, affected, action: act, summary: computeVaultSummary() });
+    }
+    const mVaultSvcKeysGet = path.match(/^\/api\/vault\/services\/([^/]+)\/keys$/);
+    if (method === 'GET' && mVaultSvcKeysGet) {
+      const id = decodeURIComponent(mVaultSvcKeysGet[1]);
+      const svc = state.vaultServices.find((s) => s.id === id || s.slug === id);
+      if (!svc) return jsonResponse({ detail: 'Not found' }, 404);
+      return jsonResponse({ items: (svc._keys || []).map(stripServiceKey), summary: computeVaultSummary() });
+    }
+    const mVaultSvcKeysBatch = path.match(/^\/api\/vault\/services\/([^/]+)\/keys\/batch$/);
+    if (method === 'POST' && mVaultSvcKeysBatch) {
+      const id = decodeURIComponent(mVaultSvcKeysBatch[1]);
+      const svc = state.vaultServices.find((s) => s.id === id || s.slug === id);
+      if (!svc) return jsonResponse({ detail: 'Not found' }, 404);
+      const { pairs, invalid } = parseDemoKeyLines(body.text);
+      if (!pairs.length && invalid === 0) return jsonResponse({ detail: '导入内容为空，请每行粘贴一把 Key' }, 400);
+      if (!Array.isArray(svc._keys)) svc._keys = [];
+      const now = Math.floor(Date.now() / 1000);
+      let added = 0;
+      let skipped = 0;
+      for (const [kp, kl] of pairs) {
+        if (svc._keys.some((k) => k._secret === kp)) { skipped += 1; continue; }
+        svc._keys.push({
+          id: `sky_demo_${++state.vaultSeq}`,
+          service_id: svc.id,
+          key_hint: maskDemoSecret(kp),
+          _secret: kp,
+          label: kl,
+          status: 'active',
+          cooldown_until: 0,
+          use_count: 0,
+          fail_count: 0,
+          last_used_at: 0,
+          last_error: '',
+          created_at: now,
+          updated_at: now,
+        });
+        added += 1;
+      }
+      syncDemoServicePrimary(svc);
+      return jsonResponse({ ok: true, service_id: svc.id, added, skipped, invalid, total: svc._keys.length, summary: computeVaultSummary() });
+    }
+    const mVaultSvcKeysAct = path.match(/^\/api\/vault\/services\/([^/]+)\/keys\/batch-action$/);
+    if (method === 'POST' && mVaultSvcKeysAct) {
+      const id = decodeURIComponent(mVaultSvcKeysAct[1]);
+      const svc = state.vaultServices.find((s) => s.id === id || s.slug === id);
+      if (!svc) return jsonResponse({ detail: 'Not found' }, 404);
+      if (!Array.isArray(svc._keys)) svc._keys = [];
+      const act = String(body.action || '').toLowerCase();
+      const idSet = new Set(Array.isArray(body.key_ids) ? body.key_ids.map(String) : []);
+      let affected = 0;
+      if (act === 'prune_dead') {
+        const before = svc._keys.length;
+        svc._keys = svc._keys.filter((k) => !((idSet.size === 0 || idSet.has(k.id)) && (k.status === 'dead' || k.status === 'exhausted')));
+        affected = before - svc._keys.length;
+      } else if (act === 'reset_status') {
+        svc._keys.forEach((k) => {
+          if ((idSet.size === 0 && k.status !== 'disabled') || idSet.has(k.id)) {
+            k.status = 'active'; k.cooldown_until = 0; k.fail_count = 0; k.last_error = ''; affected += 1;
+          }
+        });
+      } else if (act === 'enable') {
+        svc._keys.forEach((k) => { if (idSet.has(k.id)) { k.status = 'active'; k.cooldown_until = 0; affected += 1; } });
+      } else if (act === 'disable') {
+        svc._keys.forEach((k) => { if (idSet.has(k.id)) { k.status = 'disabled'; affected += 1; } });
+      } else if (act === 'delete') {
+        const before = svc._keys.length;
+        svc._keys = svc._keys.filter((k) => !idSet.has(k.id));
+        affected = before - svc._keys.length;
+      } else {
+        return jsonResponse({ detail: `不支持的 Key 池操作: ${act}` }, 400);
+      }
+      syncDemoServicePrimary(svc);
+      return jsonResponse({ ok: true, affected, action: act, summary: computeVaultSummary() });
+    }
+    const mVaultSvcKeysTest = path.match(/^\/api\/vault\/services\/([^/]+)\/keys\/batch-test$/);
+    if (method === 'POST' && mVaultSvcKeysTest) {
+      const id = decodeURIComponent(mVaultSvcKeysTest[1]);
+      const svc = state.vaultServices.find((s) => s.id === id || s.slug === id);
+      if (!svc) return jsonResponse({ detail: 'Not found' }, 404);
+      const idSet = Array.isArray(body.key_ids) && body.key_ids.length ? new Set(body.key_ids.map(String)) : null;
+      const targets = (svc._keys || []).filter((k) => (idSet ? idSet.has(k.id) : k.status !== 'disabled'));
+      const results = targets.map((k) => {
+        const isDead = k.status === 'dead' || k.status === 'exhausted';
+        if (!isDead) {
+          if (k.status !== 'disabled') k.status = 'active';
+          k.cooldown_until = 0;
+          k.last_error = '';
+        }
+        return { id: k.id, ok: !isDead, status_code: isDead ? 401 : 200, latency_ms: 82.6, error: isDead ? 'HTTP 401' : '' };
+      });
+      const alive = results.filter((r) => r.ok).length;
+      return jsonResponse({ ok: true, checked: results.length, alive, failed: results.length - alive, results, summary: computeVaultSummary() });
+    }
+    const mVaultSvcKeyRev = path.match(/^\/api\/vault\/services\/([^/]+)\/keys\/([^/]+)\/reveal$/);
+    if (method === 'POST' && mVaultSvcKeyRev) {
+      if (body.confirm !== true) return jsonResponse({ detail: 'confirm=true required' }, 400);
+      const sid = decodeURIComponent(mVaultSvcKeyRev[1]);
+      const kid = decodeURIComponent(mVaultSvcKeyRev[2]);
+      const svc = state.vaultServices.find((s) => s.id === sid || s.slug === sid);
+      const k = svc && Array.isArray(svc._keys) ? svc._keys.find((x) => x.id === kid) : null;
+      if (!k) return jsonResponse({ detail: 'Not found' }, 404);
+      return jsonResponse({ ok: true, secret: k._secret || '' });
     }
     const mVaultSvcTest = path.match(/^\/api\/vault\/services\/([^/]+)\/test$/);
     if (method === 'POST' && mVaultSvcTest) {
@@ -5789,6 +6114,25 @@
         byCategory[cat] = (byCategory[cat] || 0) + 1;
       }
       return jsonResponse({ ok: true, added, skipped, total: state.vaultLinks.length, by_category: byCategory, summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/links/batch-action') {
+      const act = String(body.action || '').toLowerCase();
+      const idSet = new Set(Array.isArray(body.ids) ? body.ids.map(String) : []);
+      let affected = 0;
+      if (act === 'enable' || act === 'disable') {
+        state.vaultLinks.forEach((l) => { if (idSet.has(l.id)) { l.status = act === 'enable' ? 'active' : 'disabled'; affected += 1; } });
+      } else if (act === 'reset_usage') {
+        state.vaultLinks.forEach((l) => {
+          if (idSet.has(l.id)) { l.use_count = 0; l.last_used_at = 0; l.last_used_site = ''; l.used_sites = []; affected += 1; }
+        });
+      } else if (act === 'delete') {
+        const before = state.vaultLinks.length;
+        state.vaultLinks = state.vaultLinks.filter((l) => !idSet.has(l.id));
+        affected = before - state.vaultLinks.length;
+      } else {
+        return jsonResponse({ detail: `不支持的批量操作: ${act}` }, 400);
+      }
+      return jsonResponse({ ok: true, affected, action: act, summary: computeVaultSummary() });
     }
     if (method === 'POST' && path === '/api/vault/links/pick') {
       const cat = String(body.category || 'github').toLowerCase();
@@ -5930,6 +6274,94 @@
       };
       state.vaultItems.unshift(created);
       return jsonResponse({ ok: true, item: stripVaultSecret(created), summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/items/batch') {
+      const now = Math.floor(Date.now() / 1000);
+      const kind = String(body.kind || 'account').toLowerCase();
+      const lines = String(body.text || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+      if (!lines.length) return jsonResponse({ detail: '导入内容为空，请每行粘贴一条资料' }, 400);
+      const tags = parseDemoTags(body.tags);
+      const scope = String(body.site_scope || '*').trim() || '*';
+      let added = 0;
+      let invalid = 0;
+      lines.forEach((line, i) => {
+        const parts = (line.includes('----') ? line.split('----') : line.split('|')).map((p) => p.trim());
+        let title = '';
+        let acct = '';
+        let content = '';
+        let sec = '';
+        if (kind === 'totp') {
+          if (parts.length >= 3) [title, acct, sec] = parts;
+          else if (parts.length === 2) [title, sec] = parts;
+          else { sec = parts[0]; title = `2FA #${i + 1}`; }
+          if (sec.toLowerCase().startsWith('otpauth://')) {
+            try {
+              const u = new URL(sec);
+              const lbl = decodeURIComponent(u.pathname.replace(/^\/+/, ''));
+              if (!parts[1] && lbl) title = lbl.slice(0, 80);
+              sec = u.searchParams.get('secret') || sec;
+            } catch {}
+          }
+          if (!sec || computeTotp(sec).error) { invalid += 1; return; }
+        } else if (kind === 'account') {
+          if (parts.length >= 3) [title, acct, sec] = parts;
+          else if (parts.length === 2) { [acct, sec] = parts; title = acct.slice(0, 60); }
+          else { acct = parts[0]; title = acct.slice(0, 60); }
+          if (!acct && !sec) { invalid += 1; return; }
+        } else if (kind === 'kv') {
+          if (parts.length >= 2) [acct, content] = parts;
+          else if (line.includes('=')) [acct, content] = line.split('=', 2).map((s) => s.trim());
+          else { invalid += 1; return; }
+          if (!content) { invalid += 1; return; }
+          title = acct.slice(0, 80) || `字段 #${i + 1}`;
+        } else {
+          if (parts.length >= 2) [title, content] = parts;
+          else { title = `模板 #${i + 1}`; content = parts[0]; }
+          if (!content) { invalid += 1; return; }
+        }
+        const rawSlug = String(title || kind).toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+        state.vaultItems.unshift({
+          id: `itm_demo_${++state.vaultSeq}`,
+          slug: ensureUniqueSlug(state.vaultItems, rawSlug, ''),
+          kind,
+          title: title || `${kind} #${i + 1}`,
+          account_or_key: acct,
+          content,
+          has_secret: Boolean(sec && (kind === 'account' || kind === 'totp')),
+          secret_hint: kind === 'account' || kind === 'totp' ? maskDemoSecret(sec) : '',
+          _secret: kind === 'account' || kind === 'totp' ? sec : '',
+          allow_agent_read: kind === 'account' ? Boolean(body.allow_agent_read) : (kind === 'text' || kind === 'kv'),
+          tags,
+          site_scope: scope,
+          enabled: true,
+          note: '',
+          use_count: 0,
+          last_used_at: 0,
+          created_at: now,
+          updated_at: now,
+        });
+        added += 1;
+      });
+      return jsonResponse({ ok: true, added, skipped: 0, invalid, total: state.vaultItems.length, summary: computeVaultSummary() });
+    }
+    if (method === 'POST' && path === '/api/vault/items/batch-action') {
+      const act = String(body.action || '').toLowerCase();
+      const idSet = new Set(Array.isArray(body.ids) ? body.ids.map(String) : []);
+      let affected = 0;
+      if (act === 'enable' || act === 'disable') {
+        state.vaultItems.forEach((it) => { if (idSet.has(it.id)) { it.enabled = act === 'enable'; affected += 1; } });
+      } else if (act === 'allow_agent_read' || act === 'protect_agent_read') {
+        state.vaultItems.forEach((it) => {
+          if (idSet.has(it.id) && it.kind === 'account') { it.allow_agent_read = act === 'allow_agent_read'; affected += 1; }
+        });
+      } else if (act === 'delete') {
+        const before = state.vaultItems.length;
+        state.vaultItems = state.vaultItems.filter((it) => !idSet.has(it.id));
+        affected = before - state.vaultItems.length;
+      } else {
+        return jsonResponse({ detail: `不支持的批量操作: ${act}` }, 400);
+      }
+      return jsonResponse({ ok: true, affected, action: act, summary: computeVaultSummary() });
     }
     const mVaultItmTotp = path.match(/^\/api\/vault\/items\/([^/]+)\/totp$/);
     if (method === 'POST' && mVaultItmTotp) {
