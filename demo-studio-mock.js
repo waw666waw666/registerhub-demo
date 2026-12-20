@@ -625,7 +625,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.6.2',
+      version: '1.7.0',
       features: {
         fleet: true,
         materials: false,
