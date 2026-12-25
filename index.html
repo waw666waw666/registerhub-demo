@@ -51,31 +51,5 @@
   <body class="antialiased selection:bg-zinc-800 selection:text-white dark:selection:bg-zinc-200 dark:selection:text-zinc-900">
     <div id="root"></div>
   
-    <style>
-      body{display:flex;flex-direction:column;height:100dvh;margin:0}
-      #root{flex:1;min-height:0}
-      #rh-sponsors{display:flex;gap:10px;align-items:center;justify-content:center;padding:6px 12px;background:#f6f8fa;border-top:1px solid #d0d7de}
-      html.dark #rh-sponsors{background:#0d1117;border-top-color:#30363d}
-      #rh-sponsors a{flex:1;max-width:760px;line-height:0}
-      #rh-sponsors img{width:100%;height:56px;object-fit:contain;border-radius:8px;background:#fff} html.dark #rh-sponsors img{background:#0d1117}
-      @media (max-width:720px){#rh-sponsors{flex-direction:column;gap:6px}#rh-sponsors a{width:100%}#rh-sponsors img{height:44px}}
-    </style>
-    <div id="rh-sponsors">
-      <a href="https://proxylane.dev/go/registerhub-app" target="_blank" rel="noopener noreferrer"><img id="rh-sponsor-proxylane" alt="ProxyLane sponsor"></a>
-      <a href="https://dashboard.eleproxy.com/login/register?icode=355845" target="_blank" rel="noopener noreferrer"><img id="rh-sponsor-eleproxy" alt="ELEproxy sponsor"></a>
-    </div>
-    <script>
-      (function(){
-        function upd(){
-          var dark=document.documentElement.classList.contains('dark');
-          var lang=document.documentElement.dataset.lang==='en'?'en':'zh';
-          var mode=dark?'dark':'light';
-          document.getElementById('rh-sponsor-proxylane').src='./sponsor-proxylane-'+lang+'-'+mode+'.png';
-          document.getElementById('rh-sponsor-eleproxy').src='./sponsor-eleproxy-'+lang+'-'+mode+'.png';
-        }
-        upd();
-        new MutationObserver(upd).observe(document.documentElement,{attributes:true,attributeFilter:['class','data-lang']});
-      })();
-    </script>
   </body>
 </html>
