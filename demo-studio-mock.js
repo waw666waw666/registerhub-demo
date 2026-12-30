@@ -625,7 +625,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.7.0',
+      version: '1.8.0',
       features: {
         fleet: true,
         materials: false,
@@ -669,7 +669,6 @@
     builtinProxySeq: 9,
     builtinProxySourceSeq: 2,
     builtinProxies: [
-      { id: 1, kind: 'residential_gateway', label: 'ProxyLane US Sticky 住宅网关', _i18n_label: ['ProxyLane US Sticky 住宅网关', 'ProxyLane US Sticky Residential Gateway'], scheme: 'http', host: 'us.gw.proxylane.dev', port: 10000, masked_url: 'http://***@us.gw.proxylane.dev:10000', has_auth: true, preset: 'proxylane', session_template: '{user}_c_{country}_s_{session}', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.42', residential: true, score: 100, grade: 'S', latency_ms: 142, last_checked_at: Math.floor(Date.now() / 1000) - 240, last_error: '' },
       { id: 7, kind: 'residential_gateway', label: 'ELEproxy US Sticky 住宅网关', _i18n_label: ['ELEproxy US Sticky 住宅网关', 'ELEproxy US Sticky Residential Gateway'], scheme: 'http', host: 'gate1.eleip.cc', port: 3000, masked_url: 'http://***@gate1.eleip.cc:3000', has_auth: true, preset: 'eleproxy', session_template: '{user}-country-{country}-session-{session}', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.43', residential: true, score: 99, grade: 'S', latency_ms: 148, last_checked_at: Math.floor(Date.now() / 1000) - 260, last_error: '' },
       { id: 8, kind: 'residential_gateway', label: 'zhizhuip 住宅网关', _i18n_label: ['zhizhuip 住宅网关', 'zhizhuip Residential Gateway'], scheme: 'http', host: 'proxy.zhizhuip.com', port: 5001, masked_url: 'http://***@proxy.zhizhuip.com:5001', has_auth: true, preset: 'zhizhuip', session_template: '{user}_cty_{country}_ss_{session}', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.44', residential: true, score: 98, grade: 'S', latency_ms: 155, last_checked_at: Math.floor(Date.now() / 1000) - 280, last_error: '' },
       { id: 2, kind: 'static', label: 'us-west-res-01.example:8080', scheme: 'http', host: 'us-west-res-01.example', port: 8080, masked_url: 'http://***@us-west-res-01.example:8080', has_auth: true, preset: '', session_template: '', country: 'US', enabled: true, available: true, browser_compatible: true, exit_ip: '198.51.100.88', residential: true, score: 96, grade: 'S', latency_ms: 186, last_checked_at: Math.floor(Date.now() / 1000) - 360, last_error: '' },
@@ -1028,18 +1027,18 @@
       ],
       llm_profile_id: 'community_deepseek',
       max_steps: 16,
-      system_prompt: '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
+      system_prompt: '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划，写新站前先用 pre_research 检索文档、既有站点与 core/* 可复用组件；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器并按 reuse_hints 优先复用内置模块；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
       _i18n_system_prompt: [
-        '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
-        'You are the autonomous registration engineer AI Agent for RegisterHub Community Edition (single-thread safe mode).\n1. Call update_plan first to draft a 3-4 step plan;\n2. Use probe_url to inspect forms and anti-bot signals, then write an adapter from sites/_template.py;\n3. Never fabricate success or placeholder credentials; always verify with run_adapter_once.',
+        '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划，写新站前先用 pre_research 检索文档、既有站点与 core/* 可复用组件；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器并按 reuse_hints 优先复用内置模块；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
+        'You are the autonomous registration engineer AI Agent for RegisterHub Community Edition (single-thread safe mode).\n1. Call update_plan first and run pre_research to check docs, existing adapters, and core/* reusable modules;\n2. Use probe_url to inspect forms and anti-bot signals, write an adapter from sites/_template.py, and follow write-time reuse_hints;\n3. Never fabricate success or placeholder credentials; always verify with run_adapter_once.',
       ],
       enabled_tools: [
-        'update_plan', 'probe_url', 'list_adapters', 'read_adapter', 'write_adapter', 'patch_adapter',
+        'update_plan', 'pre_research', 'probe_url', 'list_adapters', 'read_adapter', 'write_adapter', 'patch_adapter',
         'run_adapter_once', 'read_failures', 'read_core_file', 'run_scratch_python', 'read_session_file',
         'view_image', 'analyze_har', 'check_infra', 'manage_builtin_mail', 'manage_builtin_proxies', 'verify_accounts',
         'detect_captcha_widget', 'grab_captcha_ticket',
         'write_core_file', 'patch_core_file', 'append_ledger', 'read_session_transcript', 'run_dev_command',
-        'vault_list', 'vault_pick_link', 'vault_get_item', 'vault_call_service',
+        'vault_list', 'vault_pick_link', 'vault_get_item', 'vault_call_service', 'vault_ingest',
       ],
       enabled_skills: [
         'site-onboarding', 'captcha-and-form-guide', 'har-to-protocol',
@@ -1425,6 +1424,7 @@
   function getAvailableTools() {
     return [
       { name: 'update_plan', label: L('更新执行计划', 'Update Plan'), description: L('实时更新界面左侧步骤进度清单', 'Live-update the execution step checklist'), risk: 'read', category: 'planning' },
+      { name: 'pre_research', label: L('三库预研与复用检索', '3-Library Pre-Research'), description: L('离线优先只读检索文档/技能、sites/*.py 元数据与 core/* 可复用组件，避免重复造轮子', 'Offline-first read-only search across docs/skills, sites/*.py metadata, and core/* reusable components'), risk: 'read', category: 'recon' },
       { name: 'probe_url', label: L('探测目标页面', 'Form & Defense Probe'), description: L('HTTP/DOM 探测表单选择器与 Turnstile/reCAPTCHA/Clerk 信号', 'Probe DOM selectors and Turnstile/reCAPTCHA/Clerk signals via HTTP/DOM'), risk: 'read', category: 'recon' },
       { name: 'list_adapters', label: L('列出站点适配器', 'List Site Adapters'), description: L('扫描 sites/*.py 全部本地适配器清单', 'Scan all local adapters under sites/*.py'), risk: 'read', category: 'workspace' },
       { name: 'read_adapter', label: L('读取适配器源码', 'Read Adapter Source'), description: L('安全读取指定 sites/<name>.py 代码（支持分页与关键词检索）', 'Safely read sites/<name>.py with pagination & keyword search'), risk: 'read', category: 'workspace' },
@@ -1452,6 +1452,7 @@
       { name: 'vault_pick_link', label: L('抽取素材库链接', 'Pick Vault Link'), description: L('从主页链接池原子抽取跨站可复用的 GitHub 主页、网站或邀请码（同站自动防撞）', 'Atomically pick a cross-site reusable GitHub/website/invite link while avoiding same-site collisions'), risk: 'write', category: 'vault' },
       { name: 'vault_get_item', label: L('读取素材库资料', 'Read Vault Item'), description: L('按 slug 读取常用文本、固定字段或 2FA 实时 6 位动态口令', 'Fetch reusable text/kv snippet or live 6-digit TOTP code by slug'), risk: 'read', category: 'vault' },
       { name: 'vault_call_service', label: L('调用素材库外部接口', 'Call Vault API'), description: L('通过预置爬虫/搜索/平台 API 发起同源受控 HTTPS 调用（执行层注入密钥并自动脱敏）', 'Invoke configured crawler/search/platform APIs with same-origin execution-layer secret injection'), risk: 'exec', category: 'vault' },
+      { name: 'vault_ingest', label: L('自动比对清洗并入库素材', 'Compare & Ingest Vault Materials'), description: L('对聊天投喂的卡片、打码 Key、外部 API Key、主页链接与 2FA 先比对去重再清洗加密入库', 'Deduplicate against existing fingerprints, normalize, and store cards, keys, links, and 2FA seeds'), risk: 'write', category: 'vault' },
     ];
   }
   function viewAgentPlanStep(st) {
@@ -3723,7 +3724,6 @@
       };
     };
     const RES_PRESETS = [
-      { id: 'proxylane', label: L('ProxyLane（推荐）', 'ProxyLane (Recommended)'), template: '{user}_c_{country}_s_{session}', placeholder: 'http://api_user:password@us.gw.proxylane.dev:10000', hint: L('支持 us / eu / asia.gw.proxylane.dev:10000（HTTP 浏览器与协议全兼容），流量永不过期', 'Supports us / eu / asia.gw.proxylane.dev:10000 (full HTTP browser & protocol compatibility), non-expiring traffic'), url: 'https://proxylane.dev/go/registerhub-app', url_label: L('前往 ProxyLane 官网', 'Visit ProxyLane Website') },
       { id: 'eleproxy', label: L('ELEproxy（推荐）', 'ELEproxy (Recommended)'), template: '{user}-country-{country}-session-{session}', placeholder: 'http://api_user:password@gate1.eleip.cc:3000', hint: L('网关 gate1.eleip.cc:3000，HTTP / SOCKS5 同端口，7200 万住宅 IP / 1800 万移动 IP，注册领取免费流量', 'Gateway gate1.eleip.cc:3000, HTTP / SOCKS5 on the same port, 72M residential / 18M mobile IPs, sign up for free traffic'), url: 'https://dashboard.eleproxy.com/login/register?icode=355845', url_label: L('前往 ELEproxy 官网', 'Visit ELEproxy Website') },
       { id: 'zhizhuip', label: L('zhizhuip（推荐）', 'zhizhuip (Recommended)'), template: '{user}_cty_{country}_ss_{session}', placeholder: 'http://username:password@proxy.zhizhuip.com:5001', hint: L('自建海外节点，住宅IP覆盖全球230+国家和地区，可申请免费测试', 'Self-built overseas nodes with residential IP coverage across 230+ countries and regions; free trial available'), url: 'https://www.zhizhuip.com/?ref=RegisterHub&mkt_unit=onecsys', url_label: L('前往zhizhuip官网', 'Visit zhizhuip Website') },
       { id: 'smartproxy', label: 'Smartproxy / Decodo', template: '{user}-country-{country}-session-{session}', placeholder: 'http://base_user:password@gate.smartproxy.com:7000', hint: L('用户名格式：user-country-us-session-xxxx', 'Username format: user-country-us-session-xxxx') },
@@ -3801,8 +3801,8 @@
       return jsonResponse({ added: imported, imported, updated: 0, skipped: 0, error_count: 0, errors: [], stats: calcProxyStats() });
     }
     if (method === 'POST' && path === '/api/proxies/builtin/gateway') {
-      const gwUrl = String(body?.gateway_url || 'http://api_user:pass@us.gw.proxylane.dev:10000');
-      const presetId = String(body?.preset || 'proxylane');
+      const gwUrl = String(body?.gateway_url || 'http://api_user:pass@gate1.eleip.cc:3000');
+      const presetId = String(body?.preset || 'eleproxy');
       const presetMeta = RES_PRESETS.find((p) => p.id === presetId) || RES_PRESETS[0];
       const tpl = String(body?.session_template || presetMeta.template || '').trim();
       if (!tpl.includes('{session}')) {
