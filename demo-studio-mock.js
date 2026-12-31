@@ -625,7 +625,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.8.0',
+      version: '1.9.0',
       features: {
         fleet: true,
         materials: false,
@@ -1027,13 +1027,15 @@
       ],
       llm_profile_id: 'community_deepseek',
       max_steps: 16,
-      system_prompt: '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划，写新站前先用 pre_research 检索文档、既有站点与 core/* 可复用组件；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器并按 reuse_hints 优先复用内置模块；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
+      default_permission_mode: 'standard',
+      github_research_enabled: true,
+      system_prompt: '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划，写新站前先用 pre_research 检索文档、既有站点与 core/* 可复用组件，遇陌生验证码/协议可按需调 search_github_repos 只读参考公开仓库；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器并按 reuse_hints 优先复用内置模块；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
       _i18n_system_prompt: [
-        '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划，写新站前先用 pre_research 检索文档、既有站点与 core/* 可复用组件；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器并按 reuse_hints 优先复用内置模块；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
-        'You are the autonomous registration engineer AI Agent for RegisterHub Community Edition (single-thread safe mode).\n1. Call update_plan first and run pre_research to check docs, existing adapters, and core/* reusable modules;\n2. Use probe_url to inspect forms and anti-bot signals, write an adapter from sites/_template.py, and follow write-time reuse_hints;\n3. Never fabricate success or placeholder credentials; always verify with run_adapter_once.',
+        '你是 RegisterHub 开源社区版（单线程安全模式）的自主注册工程师 AI 代理。\n1. 先调用 update_plan 制定 3~4 步计划，写新站前先用 pre_research 检索文档、既有站点与 core/* 可复用组件，遇陌生验证码/协议可按需调 search_github_repos 只读参考公开仓库；\n2. 使用 probe_url 探测表单与防护特征，复用 sites/_template.py 编写适配器并按 reuse_hints 优先复用内置模块；\n3. 严禁虚构成功或写入假占位符，必须通过 run_adapter_once 实测验收。',
+        'You are the autonomous registration engineer AI Agent for RegisterHub Community Edition (single-thread safe mode).\n1. Call update_plan first, run pre_research to check docs, existing adapters, and core/* modules, and optionally call search_github_repos for read-only public repo references;\n2. Use probe_url to inspect forms and anti-bot signals, write an adapter from sites/_template.py, and follow write-time reuse_hints;\n3. Never fabricate success or placeholder credentials; always verify with run_adapter_once.',
       ],
       enabled_tools: [
-        'update_plan', 'pre_research', 'probe_url', 'list_adapters', 'read_adapter', 'write_adapter', 'patch_adapter',
+        'update_plan', 'pre_research', 'search_github_repos', 'probe_url', 'list_adapters', 'read_adapter', 'write_adapter', 'patch_adapter',
         'run_adapter_once', 'read_failures', 'read_core_file', 'run_scratch_python', 'read_session_file',
         'view_image', 'analyze_har', 'check_infra', 'manage_builtin_mail', 'manage_builtin_proxies', 'verify_accounts',
         'detect_captcha_widget', 'grab_captcha_ticket',
@@ -1049,6 +1051,8 @@
     activeAgentSid: '',
     agentTimers: [],
     agentSubscribers: new Map(),
+    overviewSubscribers: new Set(),
+    btwQueues: new Map(),
     sideQuestionStreams: new Map(),
     sessionFiles: new Map(),
     fleetConfigs: {},
@@ -1425,6 +1429,7 @@
     return [
       { name: 'update_plan', label: L('更新执行计划', 'Update Plan'), description: L('实时更新界面左侧步骤进度清单', 'Live-update the execution step checklist'), risk: 'read', category: 'planning' },
       { name: 'pre_research', label: L('三库预研与复用检索', '3-Library Pre-Research'), description: L('离线优先只读检索文档/技能、sites/*.py 元数据与 core/* 可复用组件，避免重复造轮子', 'Offline-first read-only search across docs/skills, sites/*.py metadata, and core/* reusable components'), risk: 'read', category: 'recon' },
+      { name: 'search_github_repos', label: L('检索 GitHub 公开仓库与源码参考', 'Search GitHub Public Repos'), description: L('出站脱敏只读检索 GitHub 公开非归档仓库、README、目录与单文件源码参考，绝不自动下载或执行外部代码', 'Sanitized read-only lookup of public non-archived GitHub repos, READMEs, trees, and source files without downloading or executing external code'), risk: 'read', category: 'recon' },
       { name: 'probe_url', label: L('探测目标页面', 'Form & Defense Probe'), description: L('HTTP/DOM 探测表单选择器与 Turnstile/reCAPTCHA/Clerk 信号', 'Probe DOM selectors and Turnstile/reCAPTCHA/Clerk signals via HTTP/DOM'), risk: 'read', category: 'recon' },
       { name: 'list_adapters', label: L('列出站点适配器', 'List Site Adapters'), description: L('扫描 sites/*.py 全部本地适配器清单', 'Scan all local adapters under sites/*.py'), risk: 'read', category: 'workspace' },
       { name: 'read_adapter', label: L('读取适配器源码', 'Read Adapter Source'), description: L('安全读取指定 sites/<name>.py 代码（支持分页与关键词检索）', 'Safely read sites/<name>.py with pagination & keyword search'), risk: 'read', category: 'workspace' },
@@ -1492,6 +1497,10 @@
       ...rest,
       pinned: Boolean(rest.pinned),
       archived: Boolean(rest.archived),
+      permission_mode: rest.permission_mode === 'full_access' ? 'full_access' : 'standard',
+      live_activity: rest.live_activity || '',
+      live_tool_started_at: rest.live_tool_started_at || 0,
+      pending_approval_tool: rest.pending_approval_tool || '',
       tags: Array.isArray(rest.tags) ? [...rest.tags] : [],
       uploads: Array.isArray(rest.uploads) ? rest.uploads.map((u) => ({ ...u })) : [],
       queued_messages: Array.isArray(rest.queued_messages)
@@ -2498,6 +2507,10 @@
       title,
       pinned: Boolean(s.pinned),
       archived: Boolean(s.archived),
+      permission_mode: s.permission_mode === 'full_access' ? 'full_access' : 'standard',
+      live_activity: s.live_activity || '',
+      live_tool_started_at: s.live_tool_started_at || 0,
+      pending_approval_tool: s.pending_approval_tool || '',
       tags: Array.isArray(s.tags) ? [...s.tags] : [],
       status: s.status,
       target_url: s.target_url,
@@ -2538,12 +2551,14 @@
       }
       const mJob = parsed.path.match(/^\/api\/jobs\/([^/]+)\/stream$/);
       const mAgent = parsed.path.match(/^\/api\/agent\/sessions\/([^/]+)\/stream$/);
+      const isOverview = parsed.path === '/api/agent/sessions/events';
 
       setTimeout(() => {
         if (this._closed) return;
         this.readyState = 1;
         this._emit('open', {});
         if (mJob) this._attachJob(decodeURIComponent(mJob[1]));
+        else if (isOverview) this._attachOverview();
         else if (mAgent) this._attachAgent(decodeURIComponent(mAgent[1]));
         else this._emit('error', {});
       }, 25);
@@ -2584,6 +2599,11 @@
       const set = state.jobSubscribers.get(jid);
       set.add(this);
       this._cleanup = () => set.delete(this);
+    }
+    _attachOverview() {
+      this.pushData({ type: 'connected', ts: Date.now() });
+      state.overviewSubscribers.add(this);
+      this._cleanup = () => state.overviewSubscribers.delete(this);
     }
     _attachAgent(sid) {
       const sess = state.agentSessions.find((x) => x.id === sid);
@@ -2723,12 +2743,21 @@
   }
 
   // ==================== Simulated Live-Streaming Markdown AI Agent ====================
+  function broadcastOverview(kind, sess) {
+    if (!state.overviewSubscribers || state.overviewSubscribers.size === 0) return;
+    const payload = sess
+      ? { type: kind === 'session_deleted' ? 'session_deleted' : 'session_update', kind, session_id: sess.id, session: agentSummary(sess), ts: Date.now() }
+      : { type: kind, ts: Date.now() };
+    for (const es of Array.from(state.overviewSubscribers)) es.pushData(payload);
+  }
+
   function pushAgentEvent(sess, ev) {
     const payload = { ...ev, seq: ++sess.last_seq, ts: ev.ts || nowDateTime() };
     sess.events.push(payload);
     sess.updated_at = nowDateTime().slice(0, 16);
     const subs = state.agentSubscribers.get(sess.id);
     if (subs) for (const es of Array.from(subs)) es.pushData(payload);
+    broadcastOverview(ev.type || 'session_update', sess);
     return payload;
   }
 
@@ -4597,18 +4626,47 @@
       }
       return jsonResponse({ ok: true, deleted: rid, guard_rules: state.guardRules.map(viewGuardRule) });
     }
+    if (method === 'POST' && path === '/api/agent/approvals/approve-all') {
+      const filterIds = Array.isArray(body?.session_ids) && body.session_ids.length ? new Set(body.session_ids.map(String)) : null;
+      const approvedIds = [];
+      state.approvals.forEach((hit) => {
+        if (hit.status !== 'pending') return;
+        if (filterIds && !filterIds.has(String(hit.session_id || ''))) return;
+        hit.status = 'approved';
+        hit.decided_at = nowTime();
+        approvedIds.push(hit.id || hit.approval_id);
+        const sess = state.agentSessions.find((s) => s.id === hit.session_id);
+        if (sess) {
+          sess.pending_approval_tool = '';
+          if (sess.status === 'waiting_approval') sess.status = 'done';
+          pushAgentEvent(sess, { type: 'approval_resolved', approval_id: hit.id || hit.approval_id, status: 'approved' });
+        }
+      });
+      return jsonResponse({ ok: true, approved_ids: approvedIds, resolved_ids: approvedIds, count: approvedIds.length });
+    }
     const mApproval = path.match(/^\/api\/agent\/approvals\/([^/]+)$/);
     if (method === 'POST' && mApproval) {
       const aid = decodeURIComponent(mApproval[1]);
-      const dec = ['approve', 'approved'].includes(String(body?.decision || '').trim().toLowerCase()) ? 'approved' : 'rejected';
+      const rawDec = String(body?.decision || '').trim().toLowerCase();
+      const upgradeFull = rawDec === 'approve_all';
+      const dec = ['approve', 'approved', 'approve_all'].includes(rawDec) ? 'approved' : 'rejected';
+      const cleanNote = dec === 'rejected' ? String(body?.note || '').trim().slice(0, 4000) : '';
       const hit = state.approvals.find((a) => a.id === aid || a.approval_id === aid);
       if (hit) {
         hit.status = dec;
         hit.decided_at = nowTime();
+        if (cleanNote) hit.note = cleanNote;
         const sess = state.agentSessions.find((s) => s.id === hit.session_id);
-        if (sess && sess.status === 'waiting_approval') {
-          sess.status = 'done';
-          pushAgentEvent(sess, { type: 'approval_resolved', approval_id: aid, status: dec });
+        if (sess) {
+          sess.pending_approval_tool = '';
+          if (upgradeFull) {
+            sess.permission_mode = 'full_access';
+            pushAgentEvent(sess, { type: 'permission_mode', session_id: sess.id, permission_mode: 'full_access' });
+          }
+          if (sess.status === 'waiting_approval') {
+            sess.status = 'done';
+          }
+          pushAgentEvent(sess, { type: 'approval_resolved', approval_id: aid, status: dec, ...(cleanNote ? { note: cleanNote } : {}) });
         }
       } else {
         state.approvals.push({
@@ -4619,11 +4677,18 @@
           tool_name: 'run_adapter_once',
           rule_name: 'demo_approval',
           status: dec,
+          ...(cleanNote ? { note: cleanNote } : {}),
           created_at: nowTime(),
           decided_at: nowTime(),
         });
       }
-      return jsonResponse({ ok: true, id: aid, status: dec });
+      return jsonResponse({
+        ok: true,
+        id: aid,
+        status: dec,
+        ...(upgradeFull ? { permission_mode: 'full_access' } : {}),
+        ...(cleanNote ? { note: cleanNote } : {}),
+      });
     }
     const mSkill = path.match(/^\/api\/agent\/skills\/([^/]+)$/);
     if (mSkill) {
@@ -4680,6 +4745,7 @@
         ...(body?.title ? {} : { _i18n_title: [`新注册任务会话 ${idxNum}`, `New Signup Session ${idxNum}`] }),
         pinned: false,
         archived: false,
+        permission_mode: body?.permission_mode === 'full_access' || (!body?.permission_mode && state.agentConfig.default_permission_mode === 'full_access') ? 'full_access' : 'standard',
         tags: [],
         status: 'idle', target_url: body?.target_url || '', llm_profile_id: body?.llm_profile_id || state.activeLlmId,
         llm_model: mod, llm_reasoning_effort: String(body?.llm_reasoning_effort || ''), model: mod,
@@ -4688,7 +4754,21 @@
         plan_steps: [], usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 }, uploads: [], queued_messages: [], checkpoints: [], messages: [], side_questions: [], events: [],
       };
       state.agentSessions.unshift(s);
+      broadcastOverview('session_created', s);
       return jsonResponse({ ok: true, session: viewAgentSession(s) });
+    }
+    const mAgPerm = path.match(/^\/api\/agent\/sessions\/([^/]+)\/permission-mode$/);
+    if (method === 'PATCH' && mAgPerm) {
+      const sid = decodeURIComponent(mAgPerm[1]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      const rawPm = String(body?.permission_mode || body?.mode || '').trim().toLowerCase();
+      if (rawPm !== 'standard' && rawPm !== 'full_access') {
+        return jsonResponse({ ok: false, error: 'Invalid permission_mode' }, 400);
+      }
+      sess.permission_mode = rawPm;
+      pushAgentEvent(sess, { type: 'permission_mode', session_id: sid, permission_mode: rawPm });
+      return jsonResponse({ ok: true, session_id: sid, permission_mode: rawPm, session: viewAgentSession(sess) });
     }
     if (method === 'POST' && path === '/api/agent/sessions/import-handoff') {
       const md = String(body?.markdown || '').trim();
@@ -4754,13 +4834,53 @@
         return jsonResponse({ ok: true, session: agentSummary(sess) });
       }
       if (method === 'DELETE') {
-        state.agentSessions.splice(idx, 1);
+        const [removed] = state.agentSessions.splice(idx, 1);
         const filePrefix = `${sid}/`;
         for (const k of Array.from(state.sessionFiles.keys())) {
           if (k.startsWith(filePrefix)) state.sessionFiles.delete(k);
         }
+        state.btwQueues.delete(sid);
+        if (removed) broadcastOverview('session_deleted', removed);
         return jsonResponse({ ok: true });
       }
+    }
+    const mAgFilePreview = path.match(/^\/api\/agent\/sessions\/([^/]+)\/file-preview$/);
+    if (method === 'GET' && mAgFilePreview) {
+      const sid = decodeURIComponent(mAgFilePreview[1]);
+      const subpath = String(searchParams.get('subpath') || '').trim();
+      const hit = state.sessionFiles.get(`${sid}/${subpath}`) || state.sessionFiles.get(`${sid}/uploads/${subpath}`);
+      const name = subpath.split('/').pop() || 'preview.txt';
+      const rawText = hit && typeof hit.text === 'string'
+        ? hit.text
+        : L(`# 演示附件预览 (${name})\n该文件为纯前端演示环境中的模拟文本附件。`, `# Demo Attachment Preview (${name})\nSimulated text attachment in pure-frontend demo mode.`);
+      return jsonResponse({
+        ok: true,
+        name,
+        subpath,
+        size_bytes: rawText.length,
+        truncated: false,
+        text: rawText,
+        content: rawText,
+      });
+    }
+    const mFleetPreview = path.match(/^\/api\/fleet\/([^/]+)\/file-preview$/);
+    if (method === 'GET' && mFleetPreview) {
+      const proj = decodeURIComponent(mFleetPreview[1]);
+      const relPath = String(searchParams.get('rel_path') || '').trim();
+      const name = relPath.split('/').pop() || `${proj}.txt`;
+      const rawText = L(
+        `# ${proj} · ${relPath || name}\n# 纯前端静态演示预览（零真实凭据）\nexample.user@demo.invalid----DemoPass#2026----demo_user----sk-demo-sample-000000000000`,
+        `# ${proj} · ${relPath || name}\n# Static frontend demo preview (zero real credentials)\nexample.user@demo.invalid----DemoPass#2026----demo_user----sk-demo-sample-000000000000`
+      );
+      return jsonResponse({
+        ok: true,
+        name,
+        rel_path: relPath,
+        size_bytes: rawText.length,
+        truncated: false,
+        text: rawText,
+        content: rawText,
+      });
     }
     const mAgFork = path.match(/^\/api\/agent\/sessions\/([^/]+)\/fork$/);
     if (method === 'POST' && mAgFork) {
@@ -5189,6 +5309,47 @@
       const md = [`# ${vs.title}`, '', ...vs.messages.map((m) => `## ${m.role}\n${m.content || m.tool_result || ''}\n`)].join('\n');
       return jsonResponse({ ok: true, filename: `${sess.id}.md`, markdown: md });
     }
+    const mAgBtwClear = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-questions$/);
+    if (method === 'DELETE' && mAgBtwClear) {
+      const sid = decodeURIComponent(mAgBtwClear[1]);
+      const sess = state.agentSessions.find((x) => x.id === sid);
+      if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
+      const cleared = Array.isArray(sess.side_questions) ? sess.side_questions.length : 0;
+      sess.side_questions = [];
+      state.btwQueues.delete(sid);
+      return jsonResponse({ ok: true, session_id: sid, cleared });
+    }
+    const mAgBtwQDel = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-question\/queue\/([^/]+)$/);
+    if (method === 'DELETE' && mAgBtwQDel) {
+      const sid = decodeURIComponent(mAgBtwQDel[1]);
+      const qid = decodeURIComponent(mAgBtwQDel[2]);
+      const cur = state.btwQueues.get(sid) || [];
+      const next = cur.filter((it) => it.id !== qid);
+      state.btwQueues.set(sid, next);
+      return jsonResponse({ ok: true, session_id: sid, items: next.slice() });
+    }
+    const mAgBtwQ = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-question\/queue$/);
+    if (mAgBtwQ) {
+      const sid = decodeURIComponent(mAgBtwQ[1]);
+      if (method === 'GET') {
+        return jsonResponse({ ok: true, session_id: sid, items: (state.btwQueues.get(sid) || []).slice() });
+      }
+      if (method === 'POST') {
+        const q = String(body?.question || '').trim();
+        const files = Array.isArray(body?.files) ? body.files.map(String).filter(Boolean) : [];
+        const images = Array.isArray(body?.images) ? body.images : [];
+        if (!q && !files.length && !images.length) {
+          return jsonResponse({ ok: false, error: L('排队内容不能为空', 'Queued side question cannot be empty') }, 400);
+        }
+        const mode = String(body?.mode || 'queue').toLowerCase() === 'steer' ? 'steer' : 'queue';
+        const item = { id: `btwq_${randHex(5)}`, question: q, mode, files, images, created_at: nowTime() };
+        const cur = state.btwQueues.get(sid) || [];
+        if (mode === 'steer') cur.unshift(item);
+        else cur.push(item);
+        state.btwQueues.set(sid, cur);
+        return jsonResponse({ ok: true, session_id: sid, item, items: cur.slice() });
+      }
+    }
     const mAgBtwStop = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-question\/stop$/);
     if (method === 'POST' && mAgBtwStop) {
       const sid = decodeURIComponent(mAgBtwStop[1]);
@@ -5212,8 +5373,9 @@
       const q = String(body?.question || '').trim();
       const normImages = normalizeDemoSessionImages(sid, body?.images, sess);
       const hasImages = normImages.length > 0;
-      if (!q && !hasImages) {
-        return jsonResponse({ ok: false, error: L('旁路提问内容或图片不能为空', 'Side question text or image cannot be empty') }, 400);
+      const reqFiles = Array.isArray(body?.files) ? body.files.map(String).filter(Boolean) : [];
+      if (!q && !hasImages && !reqFiles.length) {
+        return jsonResponse({ ok: false, error: L('旁路提问内容、图片或附件不能为空', 'Side question text, image, or file cannot be empty') }, 400);
       }
       const reqModel = String(body?.llm_model || sess?.llm_model || 'gpt-5.4-mini').trim() || 'gpt-5.4-mini';
       const itemId = `btw_${randHex(6)}`;
@@ -5407,8 +5569,9 @@
       const q = String(body?.question || '').trim();
       const normImages = normalizeDemoSessionImages(sid, body?.images, sess);
       const hasImages = normImages.length > 0;
-      if (!q && !hasImages) {
-        return jsonResponse({ ok: false, error: L('旁路提问内容或图片不能为空', 'Side question text or image cannot be empty') }, 400);
+      const reqFiles = Array.isArray(body?.files) ? body.files.map(String).filter(Boolean) : [];
+      if (!q && !hasImages && !reqFiles.length) {
+        return jsonResponse({ ok: false, error: L('旁路提问内容、图片或附件不能为空', 'Side question text, image, or file cannot be empty') }, 400);
       }
       const reqModel = String(body?.llm_model || sess?.llm_model || 'gpt-5.4-mini').trim() || 'gpt-5.4-mini';
       const itemId = `btw_${randHex(6)}`;
