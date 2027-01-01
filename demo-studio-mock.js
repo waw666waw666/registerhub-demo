@@ -625,7 +625,7 @@
       edition: 'community',
       brand: 'RegisterHub',
       subtitle: '开源社区工作台',
-      version: '1.9.0',
+      version: '1.9.1',
       features: {
         fleet: true,
         materials: false,
@@ -1514,6 +1514,7 @@
       plan_steps: Array.isArray(rest.plan_steps) ? rest.plan_steps.map(viewAgentPlanStep) : [],
       messages: Array.isArray(rest.messages) ? rest.messages.map(viewAgentMessage) : [],
       side_questions: Array.isArray(rest.side_questions) ? rest.side_questions.map(viewSideQuestion) : [],
+      side_question_queue: (state.btwQueues.get(s.id) || []).slice(),
     };
   }
 
@@ -2521,6 +2522,7 @@
       steps_count: s.steps_count,
       message_count: s.messages.length,
       queued_count: Array.isArray(s.queued_messages) ? s.queued_messages.length : 0,
+      side_question_queue: (state.btwQueues.get(s.id) || []).slice(),
       input_tokens: s.input_tokens,
       output_tokens: s.output_tokens,
       cache_read_tokens: s.cache_read_tokens || 0,
@@ -2759,6 +2761,31 @@
     if (subs) for (const es of Array.from(subs)) es.pushData(payload);
     broadcastOverview(ev.type || 'session_update', sess);
     return payload;
+  }
+
+  function startQueuedSideQuestion(sess) {
+    const sid = sess.id;
+    const queue = state.btwQueues.get(sid);
+    if (!queue?.length || state.sideQuestionStreams.has(sid)) return;
+    const item = queue.shift();
+    const clear_gen = sess.side_clear_gen || 0;
+    pushAgentEvent(sess, { type: 'side_question_queue', queue: queue.slice(), clear_gen });
+    pushAgentEvent(sess, { type: 'side_question_status', running: true, item_id: item.id, question: item.question, clear_gen });
+    const timer = setTimeout(async () => {
+      const response = await handleApi('POST', '/api/agent/sessions/' + encodeURIComponent(sid) + '/side-question', new URLSearchParams(), item);
+      const result = await response.json();
+      if (state.sideQuestionStreams.get(sid) !== cancel) return;
+      state.sideQuestionStreams.delete(sid);
+      if (result.ok) pushAgentEvent(sess, { type: 'side_question', item: result.item, clear_gen });
+      pushAgentEvent(sess, { type: 'side_question_status', running: false, clear_gen });
+      startQueuedSideQuestion(sess);
+    }, 350);
+    function cancel() {
+      clearTimeout(timer);
+      state.sideQuestionStreams.delete(sid);
+      pushAgentEvent(sess, { type: 'side_question_status', running: false, clear_gen });
+    }
+    state.sideQuestionStreams.set(sid, cancel);
   }
 
   function startSimulatedAgentTurn(sess, content, targetUrl, images = []) {
@@ -4814,13 +4841,14 @@
           sess.title = String(body.title).slice(0, 80);
         }
         if (body?.llm_profile_id !== undefined) {
-          const nextP = body.llm_profile_id === '__follow_global__' ? state.activeLlmId : String(body.llm_profile_id || '');
+          const nextP = body.llm_profile_id === '__follow_global__' ? '' : String(body.llm_profile_id || '');
           if (nextP !== sess.llm_profile_id) { sess.llm_profile_id = nextP; switched = true; }
         }
         if (body?.llm_model !== undefined) {
           const activeProf = state.llmProfiles.find((p) => p.id === (sess.llm_profile_id || state.activeLlmId)) || state.llmProfiles[0];
-          const nextM = body.llm_model === '__follow_profile__' ? (activeProf?.model || 'gpt-5.4-mini') : String(body.llm_model || '');
-          if (nextM !== sess.llm_model) { sess.llm_model = nextM; sess.model = nextM; switched = true; }
+          const nextM = body.llm_model === '__follow_profile__' ? '' : String(body.llm_model || '');
+          if (nextM !== sess.llm_model) { sess.llm_model = nextM; switched = true; }
+          sess.model = nextM || activeProf?.model || '';
         }
         if (body?.llm_reasoning_effort !== undefined) {
           sess.llm_reasoning_effort = String(body.llm_reasoning_effort || '').trim();
@@ -4840,6 +4868,7 @@
           if (k.startsWith(filePrefix)) state.sessionFiles.delete(k);
         }
         state.btwQueues.delete(sid);
+        state.sideQuestionStreams.get(sid)?.();
         if (removed) broadcastOverview('session_deleted', removed);
         return jsonResponse({ ok: true });
       }
@@ -5315,9 +5344,12 @@
       const sess = state.agentSessions.find((x) => x.id === sid);
       if (!sess) return jsonResponse({ ok: false, error: 'Not found' }, 404);
       const cleared = Array.isArray(sess.side_questions) ? sess.side_questions.length : 0;
+      state.sideQuestionStreams.get(sid)?.();
       sess.side_questions = [];
       state.btwQueues.delete(sid);
-      return jsonResponse({ ok: true, session_id: sid, cleared });
+      const clear_gen = sess.side_clear_gen = (sess.side_clear_gen || 0) + 1;
+      pushAgentEvent(sess, { type: 'side_questions_cleared', clear_gen });
+      return jsonResponse({ ok: true, session_id: sid, cleared, clear_gen });
     }
     const mAgBtwQDel = path.match(/^\/api\/agent\/sessions\/([^/]+)\/side-question\/queue\/([^/]+)$/);
     if (method === 'DELETE' && mAgBtwQDel) {
@@ -5336,7 +5368,10 @@
       }
       if (method === 'POST') {
         const q = String(body?.question || '').trim();
+        const sess = state.agentSessions.find(s => s.id === sid);
+        if (!sess) return jsonResponse({ok: false, error: 'Not found'}, 404);
         const files = Array.isArray(body?.files) ? body.files.map(String).filter(Boolean) : [];
+        if (files.length > 3) return jsonResponse({ok: false, error: L('最多 3 个文本附件', 'Up to 3 text files')}, 400);
         const images = Array.isArray(body?.images) ? body.images : [];
         if (!q && !files.length && !images.length) {
           return jsonResponse({ ok: false, error: L('排队内容不能为空', 'Queued side question cannot be empty') }, 400);
@@ -5347,6 +5382,8 @@
         if (mode === 'steer') cur.unshift(item);
         else cur.push(item);
         state.btwQueues.set(sid, cur);
+        if (mode === 'steer') state.sideQuestionStreams.get(sid)?.();
+        startQueuedSideQuestion(sess);
         return jsonResponse({ ok: true, session_id: sid, item, items: cur.slice() });
       }
     }
@@ -5374,6 +5411,7 @@
       const normImages = normalizeDemoSessionImages(sid, body?.images, sess);
       const hasImages = normImages.length > 0;
       const reqFiles = Array.isArray(body?.files) ? body.files.map(String).filter(Boolean) : [];
+      if (reqFiles.length > 3) return jsonResponse({ok: false, error: L('最多 3 个文本附件', 'Up to 3 text files')}, 400);
       if (!q && !hasImages && !reqFiles.length) {
         return jsonResponse({ ok: false, error: L('旁路提问内容、图片或附件不能为空', 'Side question text, image, or file cannot be empty') }, 400);
       }
@@ -5456,6 +5494,7 @@
       const finalItem = {
         id: itemId,
         question: q,
+        files: reqFiles,
         ...(hasImages ? { images: normImages } : {}),
         answer,
         _i18n_answer: [answerZh, answerEn],
@@ -5503,6 +5542,7 @@
             push({ type: 'done', ok: false, aborted: true, item_id: itemId, id: itemId });
             closeNow();
           };
+          state.sideQuestionStreams.get(sid)?.();
           state.sideQuestionStreams.set(sid, finishAbort);
           if (signal) {
             if (signal.aborted) { finishAbort(); return; }
@@ -5548,6 +5588,7 @@
             }
             push({ type: 'done', ok: true, item_id: itemId, id: itemId, item: viewSideQuestion(finalItem), answer, model: reqModel, latency_ms: 480 });
             closeNow();
+            if (sess) startQueuedSideQuestion(sess);
           });
         },
         cancel() {
@@ -5570,6 +5611,7 @@
       const normImages = normalizeDemoSessionImages(sid, body?.images, sess);
       const hasImages = normImages.length > 0;
       const reqFiles = Array.isArray(body?.files) ? body.files.map(String).filter(Boolean) : [];
+      if (reqFiles.length > 3) return jsonResponse({ok: false, error: L('最多 3 个文本附件', 'Up to 3 text files')}, 400);
       if (!q && !hasImages && !reqFiles.length) {
         return jsonResponse({ ok: false, error: L('旁路提问内容、图片或附件不能为空', 'Side question text, image, or file cannot be empty') }, 400);
       }
@@ -5587,6 +5629,7 @@
       const item = {
         id: itemId,
         question: q,
+        files: reqFiles,
         ...(hasImages ? { images: normImages } : {}),
         answer,
         _i18n_answer: [answerZh, answerEn],

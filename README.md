@@ -1,6 +1,6 @@
-# RegisterHub · 在线交互演示站 (Live Studio UI Demo · v1.9.0)
+# RegisterHub · 在线交互演示站 (Live Studio UI Demo · v1.9.1)
 
-> **纯前端零后端静态演示站（对齐开源版 `v1.9.0`）**，1:1 复刻 [RegisterHub](https://github.com/waw666waw666/RegisterHub) 开源社区版 **Studio 工作台界面**（6 套配色主题含摩卡柔紫、深浅双色、手机竖屏与 PWA 适配、折叠侧栏、`⌘K` 全局命令面板与实时流式 Markdown AI 对话）。  
+> **纯前端静态演示站**，对应 RegisterHub 开源社区版 `v1.9.1`。本版同步手机模型选择、草稿保护、长会话滚动和侧聊队列交互。访问密码及多设备登录需在自行部署的工作台设置。
 > 所有 API 与 SSE 流式响应均由浏览器内置 `demo-studio-mock.js` 模拟，不连接真实后端、不发起外部自动化注册请求。
 
 ## 包含的可交互体验
